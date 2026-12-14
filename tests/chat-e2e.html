@@ -6,6 +6,7 @@
 /* ?game=bridge|liar|bj|durak|holdem — хост (A) і гравець (B) через справжній PeerJS: чат у лобі, у грі (хмаринка біля гравця),
  * історія після перепідключення, ліміт довжини, екранування HTML. */
 const CFG = { bridge: ['index.html?bridge', 'BridgeDebug', 'bridge'], liar: ['liar.html', 'LiarDebug', 'liar'], bj: ['blackjack.html', 'BJDebug', 'bj'], durak: ['durak.html', 'DurakDebug', 'durak'], holdem: ['holdem.html', 'PokerDebug', 'pk'] };
+const TEAMS = new URLSearchParams(location.search).has('teams');
 const game = new URLSearchParams(location.search).get('game') || 'holdem', [page, dbg, pre] = CFG[game];
 const out = document.getElementById('out');
 const log = s => { out.textContent += '\n' + s; fetch('/__e2e?' + encodeURIComponent('chat ' + game + ': ' + s)).catch(() => {}); };
@@ -19,6 +20,7 @@ const has = (w, text) => w.Chat.history.some(m => m.text === text);
   try {
     ['host', 'client'].forEach(k => localStorage.removeItem((game === 'holdem' ? 'pk' : game === 'bridge' ? 'bridge' : game) + '.' + k + '.v1'));
     localStorage.removeItem('bridge.rooms.v1'); sessionStorage.clear();
+    if (TEAMS) localStorage.setItem('durak.opts.v1', JSON.stringify({ mode: 'simple', deck: 36, decks: 1, teams: 1, end: 'p10' }));
     const [a, b] = await Promise.all([load(fa), load(fb)]);
     await until(() => a[dbg] && b[dbg] && a.Chat && b.Chat, 15000, 'сторінки');
     a.Account.set('хост', '1111', false); b.Account.set('друг', '2222', false);
@@ -38,9 +40,37 @@ const has = (w, text) => w.Chat.history.some(m => m.text === text);
     log('лобі: обидва бачать обидва повідомлення');
     const badge = a.document.querySelector('#chat-btn .chat-badge').textContent;
     log('у хоста лічильник непрочитаних: ' + badge);
-    a[dbg].hostAddBot(); await sleep(300); a[dbg].hostStart();
+    a[dbg].hostAddBot(); if (TEAMS) a[dbg].hostAddBot(); await sleep(300); a[dbg].hostStart();
     await until(() => b[dbg].App.view && a[dbg].App.view, 15000, 'гра почалась');
     await sleep(1500);
+    if (TEAMS) {   // хост (місце 0) і друг (місце 1) — у різних командах: командне не має дійти до суперника
+      const ta = a.Chat && a.document.querySelector('#chat-panel .chat-mode');
+      a.document.getElementById('chat-btn').click(); await sleep(300);
+      log('у хоста перемикач «Усім/Команді» видно: ' + !ta.classList.contains('hidden') + ' (' + ta.textContent.trim() + ')');
+      ta.querySelector('[data-mode="team"]').click();
+      say(a, 'Секрет для команди A');
+      b.document.getElementById('chat-btn').click(); await sleep(300);
+      b.document.querySelector('#chat-panel .chat-mode [data-mode="team"]').click();
+      say(b, 'Секрет для команди Б');
+      b.document.querySelector('#chat-panel .chat-mode [data-mode="all"]').click();
+      say(b, 'Для всіх після секрету');
+      await until(() => has(a, 'Для всіх після секрету'), 8000, 'загальне після командного');
+      await sleep(800);
+      const leakA = has(a, 'Секрет для команди Б'), leakB = has(b, 'Секрет для команди A');
+      const ownA = a.Chat.history.find(m => m.text === 'Секрет для команди A'), ownB = b.Chat.history.find(m => m.text === 'Секрет для команди Б');
+      const lastB = b.Chat.history.find(m => m.text === 'Для всіх після секрету');
+      log(`свої командні бачать: A=${!!ownA && ownA.team} Б=${!!ownB && ownB.team}; витік до суперника: A бачить Б=${leakA}, Б бачить A=${leakB}; загальне без команди: ${lastB && lastB.team == null}`);
+      const teamCls = a.document.querySelector('#chat-panel .chat-m.team');
+      log('командне підсвічене в історії: ' + !!teamCls + (teamCls ? ' колір ' + teamCls.style.getPropertyValue('--tc') : ''));
+      a.document.querySelector('#chat-panel [data-chat-close]').click(); b.document.querySelector('#chat-panel [data-chat-close]').click();
+      // перепідключення: історія без чужого командного
+      b[dbg].leave(); await sleep(800); b.Chat.reset(); b[dbg].clientJoin(code, 'Друг');
+      await until(() => has(b, 'Для всіх після секрету'), 30000, 'історія після перепідключення (команди)');
+      const leakR = has(b, 'Секрет для команди A'), ownR = has(b, 'Секрет для команди Б');
+      log(`після перепідключення: своє командне є=${ownR}, чуже командне=${leakR}`);
+      log(ownA && ownB && ownA.team === 0 && ownB.team === 1 && !leakA && !leakB && !leakR && ownR && teamCls && lastB.team == null ? 'CHAT OK' : 'CHAT FAIL');
+      return;
+    }
     const inBar = a.document.getElementById('chat-btn').closest('.bar');
     log('у грі кнопка чату у верхньому рядку: ' + !!inBar);
     say(b, 'Ходи вже 🙂');

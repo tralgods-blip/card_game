@@ -833,3 +833,21 @@ body.in-game.liar-out #game > .bar, body.in-game.bj-out #game > .bar { position:
   #chat-panel { left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; height: min(62vh, 480px); }
   .chat-say { max-width: 180px; font-size: 13px; }
 }
+/* командний чат (Дурень на пару): усе командне — кольором команди --tc */
+.chat-mode { display: flex; gap: 6px; padding: 8px 8px 0; }
+.chat-mode.hidden { display: none; }
+.chat-mode button { flex: 1; padding: 6px 8px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(0, 0, 0, .25); color: var(--muted);
+  font: 700 13px system-ui, sans-serif; cursor: pointer; }
+.chat-mode button.on { color: #fff; border-color: rgba(242, 193, 78, .7); background: rgba(242, 193, 78, .18); }
+.chat-mode button[data-mode="team"].on { border-color: var(--tc); background: color-mix(in srgb, var(--tc) 30%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--tc) 55%, transparent); }
+#chat-panel.team-mode { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc), 0 0 22px color-mix(in srgb, var(--tc) 45%, transparent), 0 14px 40px rgba(0, 0, 0, .35); }
+#chat-panel.team-mode .chat-in, #chat-panel.team-mode .chat-in:focus { border-color: var(--tc) !important; outline-color: var(--tc) !important; box-shadow: 0 0 0 1px var(--tc) !important; }
+#chat-panel.team-mode .chat-form .btn.primary { background: var(--tc) !important; border-color: var(--tc) !important; color: #fff !important; }
+.chat-m.team { background: color-mix(in srgb, var(--tc) 28%, rgba(0, 0, 0, .3)); border-left: 3px solid var(--tc); }
+.chat-m.team .chat-who { color: var(--tc); }
+.chat-say.team { background: color-mix(in srgb, var(--tc) 22%, rgba(255, 255, 255, .78)); box-shadow: 0 0 0 2px var(--tc), 0 0 14px color-mix(in srgb, var(--tc) 60%, transparent); }
+.chat-say.team::after { border-top-color: color-mix(in srgb, var(--tc) 22%, rgba(255, 255, 255, .78)); }
+.chat-say.team.below::after { border-top-color: transparent; border-bottom-color: color-mix(in srgb, var(--tc) 22%, rgba(255, 255, 255, .78)); }
+.chat-badge.team { background: var(--tc); }
+#chat-btn.team-new { border-color: var(--tc); box-shadow: 0 0 0 2px var(--tc), 0 0 12px var(--tc); animation: chatTeamPulse 1.4s ease-in-out infinite; }
+@keyframes chatTeamPulse { 50% { box-shadow: 0 0 0 2px var(--tc), 0 0 2px var(--tc); } }

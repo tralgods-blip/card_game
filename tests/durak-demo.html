@@ -74,6 +74,11 @@ f.onload = () => {
     w.Chat.receive([{ id: 'a1', name: v.players[opp].name, text: 'Всім привіт! Граємо до кінця?', ts: t - 120000 }, { id: 'a2', name: v.players[me].name, text: 'Так, давай 👍', ts: t - 60000 }], true);
     if (q.get('chat') !== 'closed') w.document.getElementById('chat-btn').click();
     w.Chat.receive([{ id: 'a3', name: v.players[opp].name, text: 'Ну що, хто ходить? 😄', ts: t }]);
+    if (q.get('chat') === 'team') {   // командний: напарник (через одного) пише своїй команді
+      const mate = (me + 2) % v.players.length, tm = v.players[me].team;
+      w.Chat.receive([{ id: 'a4', name: v.players[me].name, text: 'У мене два козирі, підкидай під Тараса', ts: t + 1000, team: tm }, { id: 'a5', name: v.players[mate].name, text: 'Ок, тримаю валетів 😉', ts: t + 2000, team: tm }]);
+      w.document.querySelector('#chat-panel .chat-mode [data-mode="team"]').click();
+    }
     setTimeout(() => w.document.getAnimations().forEach(a => { if (a.effect && a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('chat-say')) { a.pause(); a.currentTime = 1200; } }), 50);
   }, +(q.get('chatAt') || 900));
 };

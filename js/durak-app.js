@@ -127,15 +127,26 @@
   // =====================================================================
   const meIdx = () => H.seats.findIndex(s => s.kind === 'host');
   // чат (js/chat.js): хост перевіряє повідомлення, зберігає історію в стані кімнати й розсилає всім — гравцям, їхнім «дзеркалам», глядачам
-  function hostChat(name, text) {
-    const m = Chat.make(name, text);
+  // гра на пару: команда місця (як у рушії — за парністю місця), інакше -1
+  const teamOf = k => H.game && H.game.teams && k >= 0 && H.seats[k] ? k % 2 : -1;
+  const chatFor = k => (H.chat || []).filter(m => m.team == null || (k >= 0 && teamOf(k) === m.team));
+  // командне повідомлення бачать лише гравці цієї команди (і їхні «дзеркала»), глядачі — ні
+  function hostChat(name, text, team, seat) {
+    const tm = team ? teamOf(seat) : -1;
+    if (team && tm < 0) return;
+    const m = Chat.make(name, text, tm);
     if (!m) return;
     H.chat = (H.chat || []).concat(m).slice(-80);
     const msg = { t: 'chat', list: [m] };
-    H.seats.forEach(x => { if (x.conn) send(x.conn, msg); });
-    (H.specs || []).forEach(x => send(x.conn, msg));
-    M().all(c => send(c, msg));
-    Chat.receive([m]);
+    if (m.team == null) {
+      H.seats.forEach(x => { if (x.conn) send(x.conn, msg); });
+      (H.specs || []).forEach(x => send(x.conn, msg));
+      M().all(c => send(c, msg));
+      Chat.receive([m]);
+    } else {
+      H.seats.forEach((x, k) => { if (teamOf(k) !== m.team) return; if (x.conn) send(x.conn, msg); M().each(k, c => send(c, msg)); });
+      if (teamOf(meIdx()) === m.team) Chat.receive([m]);
+    }
     hostSave();
   }
   const isBotSeat = s => s.kind === 'bot';
@@ -152,7 +163,7 @@
   // keep — F5 посеред гри: одразу за стіл. Без keep (вийшли й знову відкрили кімнату) — у лобі, незакінчена гра відкладається
   function hostResume(saved, keep) {
     App.code = saved.code;
-    H.chat = saved.chat || []; Chat.reset(); Chat.receive(H.chat, true); App.chatCode = App.code;
+    H.chat = saved.chat || []; Chat.reset(); Chat.receive(H.chat.filter(m => m.team == null), true); App.chatCode = App.code;
     const live = saved.game && saved.game.phase !== 'matchOver' ? saved.game : null;
     if (!keep) { H.parked = live ? { game: live, seats: saved.seats } : saved.parked || null; saved = { ...saved, game: null }; }
     else H.parked = saved.parked || null;
@@ -221,7 +232,7 @@
   function hostOnData(conn, d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello') {
-      setTimeout(() => send(conn, { t: 'chat', list: H.chat || [], quiet: true }), 400);
+      setTimeout(() => { let k = H.seats.findIndex(s => s.conn === conn); if (k < 0) k = M().seatOf(conn); send(conn, { t: 'chat', list: chatFor(k), quiet: true }); }, 400);
       const token = String(d.token || '').slice(0, 64), name = cleanName(d.name) || 'Гравець', login = Account.normLogin(d.login);
       if (!token) return;
       if (login && (H.seats.some(s => s.login === login && s.token !== token) || H.specs.some(x => x.login === login && x.token !== token))) {
@@ -264,7 +275,7 @@
       let k = H.seats.findIndex(s => s.conn === conn);
       if (k < 0) k = M().seatOf(conn);
       const sp = (H.specs || []).find(x => x.conn === conn);
-      hostChat(k >= 0 ? H.seats[k].name : sp ? sp.name : '', d.text);
+      hostChat(k >= 0 ? H.seats[k].name : sp ? sp.name : '', d.text, !!d.team && k >= 0, k);
       return;
     }
     let i = H.seats.findIndex(s => s.conn === conn);
@@ -1381,12 +1392,14 @@
   }
 
   Chat.init({
-    send: text => {
-      if (App.role === 'host') { const x = H.seats[meIdx()]; hostChat(x ? x.name : (cleanName(Account.name) || 'Хост'), text); }
-      else if (!App.client || !App.client.send({ t: 'chat', text })) toast('Немає зв’язку з хостом');
+    send: (text, team) => {
+      if (App.role === 'host') { const k = meIdx(), x = H.seats[k]; hostChat(x ? x.name : (cleanName(Account.name) || 'Хост'), text, team, k); }
+      else if (!App.client || !App.client.send({ t: 'chat', text, team: !!team })) toast('Немає зв’язку з хостом');
     },
     active: () => !!App.role,
     view: () => App.view,
+    team: () => { const v = App.view; return v && v.teams && v.seat >= 0 && v.players[v.seat] && v.players[v.seat].team != null ? { i: v.players[v.seat].team, ...TEAM[v.players[v.seat].team] } : null; },
+    teamInfo: t => TEAM[t] || null,
     myName: () => {
       const v = App.view, L = App.lobby;
       if (v && v.seat >= 0 && v.players[v.seat]) return v.players[v.seat].name;

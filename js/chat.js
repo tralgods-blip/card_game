@@ -6,7 +6,10 @@
   const MAX = 80, LEN = 200;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  let cfg = null, list = [], ids = new Set(), unread = 0, isOpen = false, btn = null, panel = null;
+  let cfg = null, list = [], ids = new Set(), unread = 0, unreadTeam = 0, isOpen = false, btn = null, panel = null, teamMode = false;
+  // командний чат (Дурень на пару): cfg.team() → { i, n, c } моєї команди або null; cfg.teamInfo(t) → { n, c }
+  const myTeam = () => (cfg && cfg.team && cfg.team()) || null;
+  const tInfo = t => (cfg && cfg.teamInfo && cfg.teamInfo(t)) || { n: 'Команда', c: '#7fd1a0' };
 
   function build() {
     if (btn) return;
@@ -18,13 +21,15 @@
     panel.id = 'chat-panel'; panel.className = 'hidden';
     panel.innerHTML = `<div class="chat-head"><b>💬 Чат кімнати</b><button class="btn small" data-chat-close title="Закрити">✕</button></div>
       <div class="chat-list"></div>
+      <div class="chat-mode hidden"><button type="button" data-mode="all" class="on">💬 Усім</button><button type="button" data-mode="team">🤝 Команді</button></div>
       <form class="chat-form"><input class="chat-in" maxlength="${LEN}" placeholder="Повідомлення…" autocomplete="off" enterkeyhint="send"><button class="btn primary small" type="submit">➤</button></form>`;
     panel.querySelector('[data-chat-close]').onclick = () => toggle(false);
+    panel.querySelectorAll('.chat-mode button').forEach(b => { b.onclick = () => { teamMode = b.dataset.mode === 'team'; modeUi(); panel.querySelector('.chat-in').focus(); }; });
     panel.querySelector('form').onsubmit = e => {
       e.preventDefault();
       const inp = panel.querySelector('.chat-in'), t = inp.value.replace(/\s+/g, ' ').trim().slice(0, LEN);
       if (!t || !cfg) return;
-      cfg.send(t);
+      cfg.send(t, !!(teamMode && myTeam()));
       inp.value = '';
     };
     panel.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') toggle(false); });
@@ -37,20 +42,42 @@
     if (!btn) return;
     const on = !!(cfg && cfg.active());
     btn.classList.toggle('hidden', !on);
+    if (isOpen && !!myTeam() !== !panel.querySelector('.chat-mode').classList.contains('hidden')) modeUi();
     if (!on && isOpen) toggle(false);
     const inGame = document.body.classList.contains('in-game'), snd = document.getElementById('btn-sound');
     if (inGame && snd && snd.offsetParent) { if (btn.nextSibling !== snd) snd.parentNode.insertBefore(btn, snd); btn.classList.remove('chat-float'); }
     else { if (btn.parentNode !== document.body) document.body.append(btn); btn.classList.add('chat-float'); }
   }
+  function modeUi() {
+    if (!panel) return;
+    const t = myTeam(), box = panel.querySelector('.chat-mode'), inp = panel.querySelector('.chat-in');
+    if (!t) teamMode = false;
+    box.classList.toggle('hidden', !t);
+    if (t) { box.style.setProperty('--tc', t.c); box.querySelector('[data-mode="team"]').textContent = '🤝 ' + t.n; }
+    box.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.mode === 'team') === teamMode));
+    panel.classList.toggle('team-mode', teamMode);
+    panel.style.setProperty('--tc', t ? t.c : '');
+    inp.placeholder = teamMode ? 'Лише своїй команді…' : 'Повідомлення…';
+  }
   function toggle(v) {
     isOpen = v === undefined ? !isOpen : v;
     panel.classList.toggle('hidden', !isOpen);
-    if (isOpen) { unread = 0; badge(); renderList(); setTimeout(() => { if (matchMedia('(pointer: fine)').matches) panel.querySelector('.chat-in').focus(); }, 30); }
+    if (isOpen) { unread = 0; unreadTeam = 0; badge(); modeUi(); renderList(); setTimeout(() => { if (matchMedia('(pointer: fine)').matches) panel.querySelector('.chat-in').focus(); }, 30); }
   }
-  function badge() { const b = btn && btn.querySelector('.chat-badge'); if (!b) return; b.textContent = unread > 9 ? '9+' : unread; b.classList.toggle('hidden', !unread); }
+  function badge() {
+    const b = btn && btn.querySelector('.chat-badge'); if (!b) return;
+    b.textContent = unread > 9 ? '9+' : unread; b.classList.toggle('hidden', !unread);
+    // є непрочитане від команди — лічильник і кнопка кольору команди
+    const t = myTeam();
+    b.classList.toggle('team', !!unreadTeam && !!t); btn.classList.toggle('team-new', !!unreadTeam && !!t);
+    if (t) { b.style.setProperty('--tc', t.c); btn.style.setProperty('--tc', t.c); }
+  }
   function renderList() {
     const box = panel.querySelector('.chat-list'), me = cfg && cfg.myName ? cfg.myName() : '';
-    box.innerHTML = list.length ? list.map(m => `<div class="chat-m${m.name === me ? ' mine' : ''}"><span class="chat-who">${esc(m.name)} <i>${hhmm(m.ts)}</i></span><span class="chat-t">${esc(m.text)}</span></div>`).join('')
+    box.innerHTML = list.length ? list.map(m => {
+      const tm = m.team != null ? tInfo(m.team) : null;
+      return `<div class="chat-m${m.name === me ? ' mine' : ''}${tm ? ' team' : ''}"${tm ? ` style="--tc:${tm.c}"` : ''}><span class="chat-who">${tm ? '🤝 ' : ''}${esc(m.name)} <i>${hhmm(m.ts)}${tm ? ' · ' + esc(tm.n) : ''}</i></span><span class="chat-t">${esc(m.text)}</span></div>`;
+    }).join('')
       : '<div class="muted small chat-empty">Тут поки тихо. Напишіть першим 🙂</div>';
     box.scrollTop = box.scrollHeight;
   }
@@ -73,8 +100,9 @@
     const r = (el || btn).getBoundingClientRect();
     if (!r.width) return;
     const b = document.createElement('div');
-    b.className = 'chat-say' + (el ? '' : ' at-btn');
-    b.innerHTML = (el ? '' : `<b>${esc(m.name)}:</b> `) + esc(m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text);
+    b.className = 'chat-say' + (el ? '' : ' at-btn') + (m.team != null ? ' team' : '');
+    if (m.team != null) b.style.setProperty('--tc', tInfo(m.team).c);
+    b.innerHTML = (m.team != null ? '🤝 ' : '') + (el ? '' : `<b>${esc(m.name)}:</b> `) + esc(m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text);
     document.body.appendChild(b);
     const w = b.offsetWidth, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, r.left + r.width / 2));
     const below = r.top < b.offsetHeight + 16;
@@ -115,22 +143,24 @@
       if (quiet) return;
       fresh.forEach(m => {
         bubble(m);
-        if (m.name !== me) { if (!isOpen) unread++; tick(); }
+        if (m.name !== me) { if (!isOpen) { unread++; if (m.team != null) unreadTeam++; } tick(); }
       });
       badge();
     },
-    reset() { list = []; ids = new Set(); unread = 0; badge(); if (panel) { renderList(); toggle(false); } },
+    reset() { list = []; ids = new Set(); unread = 0; unreadTeam = 0; teamMode = false; badge(); if (panel) { renderList(); toggle(false); } },
     get history() { return list.slice(); },
     LEN,
   };
   // для хоста: перевірка й створення повідомлення (однаково в усіх іграх)
   const rate = {};
-  window.Chat.make = (name, text) => {
+  window.Chat.make = (name, text, team) => {
     text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, LEN);
     if (!text || !name) return null;
     const now = Date.now(), r = (rate[name] || []).filter(t => now - t < 10000);
     if (r.length >= 6) return null;   // не більше 6 повідомлень за 10 с
     r.push(now); rate[name] = r;
-    return { id: Math.random().toString(36).slice(2, 10) + now.toString(36), name, text, ts: now };
+    const m = { id: Math.random().toString(36).slice(2, 10) + now.toString(36), name, text, ts: now };
+    if (team != null && team >= 0) m.team = team;
+    return m;
   };
 })();
