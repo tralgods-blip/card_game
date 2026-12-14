@@ -1,0 +1,449 @@
+/* Холдем у 3D — інший спосіб намалювати той самий стіл (three.js). Логіка, мережа, кнопки, статус — звичайні з poker-app.js;
+ * цей файл лише малює view (E.view для мого місця) сценою поверх #pk-arena. Вмикається кнопкою «3D» у панелі (localStorage 'pk.3d').
+ * Poker3D.render(v, { deadline, turnMs }) — після кожної перемальовки 2D. three.js вантажиться лише при першому ввімкненні. */
+(function () {
+  'use strict';
+  const THREE_URL = 'https://unpkg.com/three@0.170.0/build/three.module.js';
+  const KEY = 'pk.3d';
+  const NICK = ['#7fd3ff', '#ffd166', '#c39bff', '#7ef29d', '#ff9ff3', '#ffb86b', '#6ee7e7', '#d4f07a', '#a0c4ff', '#f7a6c8'];
+  const E = window.PokerEngine;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = n => Math.round(n).toLocaleString('uk-UA');
+  let on = false, T = null, S = null, loading = null, lastV = null, lastX = {};
+  try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* */ }
+
+  // ---------- сцена (будується раз, при першому ввімкненні) ----------
+  function build(THREE) {
+    const arena = document.getElementById('pk-arena');
+    const canvas = document.createElement('canvas');
+    canvas.id = 'pk3d';
+    const over = document.createElement('div');
+    over.id = 'pk3d-ui';
+    arena.append(canvas, over);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    const ANISO = renderer.capabilities.getMaxAnisotropy();
+    scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x1a0f05, 0.55));
+    const lamp = new THREE.SpotLight(0xfff1d6, 260, 30, Math.PI / 4.2, 0.55, 1.6);
+    lamp.position.set(0, 11, 1.5); lamp.target.position.set(0, 0, 0.3);
+    lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -0.0004; lamp.shadow.radius = 6;
+    scene.add(lamp, lamp.target);
+    const rim = new THREE.DirectionalLight(0x88b0ff, 0.35); rim.position.set(-8, 6, -6); scene.add(rim);
+
+    const s = { THREE, arena, canvas, over, renderer, scene, camera, ANISO, table: null, RX: 6.2, RZ: 3.5, portrait: null,
+      cards: new Map(), bets: new Map(), pot: { g: null, amount: 0, paid: false }, tweens: [], plates: [], seen: 0, coveredWas: null, W: 0, H: 0 };
+    S = s;
+    s.canvasTex = (w, h, draw) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
+      return t;
+    };
+    makeCardsKit(s);
+    makeChipsKit(s);
+    new ResizeObserver(() => resize()).observe(arena);
+    resize();
+    requestAnimationFrame(frame);
+    return s;
+  }
+
+  // стіл: овал сукна + бортик; на телефоні вертикально — витягнутий углиб
+  function buildTable(s) {
+    const { THREE } = s;
+    if (s.table) { s.scene.remove(s.table); }
+    const g = new THREE.Group(), RX = s.RX, RZ = s.RZ;
+    const ell = k => { const sh = new THREE.Shape(); sh.absellipse(0, 0, RX * k, RZ * k, 0, Math.PI * 2, false, 0); return sh; };
+    const feltTex = s.canvasTex(2048, Math.round(2048 * RZ / RX), (x, w, h) => {
+      const gr = x.createRadialGradient(w / 2, h * .45, 50, w / 2, h / 2, Math.max(w, h) * .55);
+      gr.addColorStop(0, '#1f8a55'); gr.addColorStop(.6, '#156b40'); gr.addColorStop(1, '#0b4027');
+      x.fillStyle = gr; x.fillRect(0, 0, w, h);
+      const img = x.getImageData(0, 0, w, h), d = img.data;
+      for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+      x.putImageData(img, 0, 0);
+      x.strokeStyle = 'rgba(242,193,78,.28)'; x.lineWidth = 5;
+      x.beginPath(); x.ellipse(w / 2, h / 2, w * .36, h * .3, 0, 0, Math.PI * 2); x.stroke();
+    });
+    const felt = new THREE.Mesh(new THREE.ShapeGeometry(ell(1), 96), new THREE.MeshStandardMaterial({ map: feltTex, roughness: .95 }));
+    { const pos = felt.geometry.attributes.position, uv = felt.geometry.attributes.uv;
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (2 * RX) + .5, pos.getY(i) / (2 * RZ) + .5); }
+    felt.rotation.x = -Math.PI / 2; felt.receiveShadow = true;
+    const ring = (a, b, depth, bevel) => {
+      const sh = ell(b); sh.holes.push(ell(a));
+      const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 6, curveSegments: 128 });
+      geo.rotateX(-Math.PI / 2); return geo;
+    };
+    const rail = new THREE.Mesh(ring(1.0, 1.13, .22, .16), new THREE.MeshStandardMaterial({ color: 0x3a1f0e, roughness: .42, metalness: .05 }));
+    rail.castShadow = rail.receiveShadow = true;
+    const trim = new THREE.Mesh(ring(.985, 1.0, .05, .015), new THREE.MeshStandardMaterial({ color: 0xc9a14a, roughness: .3, metalness: .85 }));
+    const wood = new THREE.Mesh(ring(1.0, 1.2, .5, .04), new THREE.MeshStandardMaterial({ color: 0x24140a, roughness: .6 }));
+    wood.position.y = -.5;
+    g.add(felt, rail, trim, wood);
+    s.scene.add(g);
+    s.table = g;
+    s.DEALER = new THREE.Vector3(-RX * .3, .02, -RZ * .22);
+    s.POT = new THREE.Vector3(0, 0, -RZ * .33);
+  }
+
+  // ---------- карти ----------
+  const CW = .62, CH = .88;
+  function makeCardsKit(s) {
+    const { THREE } = s, RED = { H: 1, D: 1 }, cache = {};
+    const rr = (x, X, Y, W, H, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); };
+    s.faceTex = c => cache[c.r + c.s] || (cache[c.r + c.s] = s.canvasTex(256, 364, (x, w, h) => {
+      rr(x, 2, 2, w - 4, h - 4, 22); x.fillStyle = '#fbfaf6'; x.fill(); x.strokeStyle = '#d8d4c8'; x.lineWidth = 3; x.stroke();
+      const col = RED[c.s] ? '#c8202c' : '#16161a', sym = E.SUIT_SYM[c.s], lab = E.RANK_LABEL[c.r] || c.r;
+      x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
+      const corner = () => { x.font = '700 62px Georgia, serif'; x.fillText(lab, 40, 46); x.font = '50px serif'; x.fillText(sym, 40, 100); };
+      corner(); x.save(); x.translate(w, h); x.rotate(Math.PI); corner(); x.restore();
+      if ('JQK'.includes(c.r)) {
+        rr(x, 70, 70, w - 140, h - 140, 12); x.strokeStyle = col; x.lineWidth = 4; x.stroke();
+        x.fillStyle = RED[c.s] ? 'rgba(200,32,44,.08)' : 'rgba(20,20,30,.07)'; x.fill();
+        x.fillStyle = col; x.font = '700 120px Georgia, serif'; x.fillText(lab, w / 2, h / 2 - 22);
+        x.font = '70px serif'; x.fillText(sym, w / 2, h / 2 + 70);
+      } else { x.font = (c.r === 'A' ? 170 : 120) + 'px serif'; x.fillText(sym, w / 2, h / 2 + 8); }
+    }));
+    const back = s.canvasTex(256, 364, (x, w, h) => {
+      rr(x, 2, 2, w - 4, h - 4, 22); x.fillStyle = '#fbfaf6'; x.fill();
+      rr(x, 14, 14, w - 28, h - 28, 14); x.fillStyle = '#8c1d2c'; x.fill();
+      x.save(); x.clip(); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 3;
+      for (let i = -h; i < w + h; i += 22) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + h, h); x.stroke(); x.beginPath(); x.moveTo(i + h, 0); x.lineTo(i, h); x.stroke(); }
+      x.restore(); rr(x, 26, 26, w - 52, h - 52, 10); x.strokeStyle = 'rgba(242,193,78,.7)'; x.lineWidth = 4; x.stroke();
+    });
+    s.cardGeo = new THREE.PlaneGeometry(CW, CH);
+    s.backMat = new THREE.MeshStandardMaterial({ map: back, roughness: .55, alphaTest: .5 });
+  }
+  function makeCard(s, id) {
+    const { THREE } = s, obj = new THREE.Group();
+    const faceMat = new THREE.MeshStandardMaterial({ roughness: .5, alphaTest: .5, transparent: false });
+    const face = new THREE.Mesh(s.cardGeo, faceMat), back = new THREE.Mesh(s.cardGeo, s.backMat);
+    face.rotation.x = -Math.PI / 2; back.rotation.x = Math.PI / 2;
+    face.position.y = .003; back.position.y = -.003;
+    face.castShadow = back.castShadow = true;
+    obj.add(face, back);
+    obj.position.copy(s.DEALER).setY(.05);
+    obj.rotation.set(0, 0, Math.PI);
+    s.scene.add(obj);
+    const rec = { obj, faceMat, known: null, key: null, mucked: false };
+    s.cards.set(id, rec);
+    return rec;
+  }
+
+  // ---------- фішки ----------
+  const CR = .25, CHT = .055;
+  function makeChipsKit(s) {
+    const { THREE } = s, COL = { 1: [0xe9e9e9, 0x2a6fd6], 5: [0xc62828, 0xf4f4f4], 10: [0x1d5bd1, 0xf4f4f4], 25: [0x16833a, 0xf4f4f4], 100: [0x1d1d1d, 0xe8c35a], 500: [0x6a1b9a, 0xf4f4f4], 1000: [0xe39b00, 0xfff6d6] };
+    const mats = {}, hex = n => '#' + n.toString(16).padStart(6, '0');
+    s.chipMat = d => mats[d] || (mats[d] = (() => {
+      const [c, k] = COL[d] || COL[1];
+      const side = s.canvasTex(256, 32, (x, w, h) => { x.fillStyle = hex(c); x.fillRect(0, 0, w, h); x.fillStyle = hex(k); for (let i = 0; i < 8; i++) x.fillRect(i * 32 + 8, 0, 14, h); });
+      const top = s.canvasTex(128, 128, (x) => {
+        x.fillStyle = hex(c); x.beginPath(); x.arc(64, 64, 64, 0, 7); x.fill();
+        x.strokeStyle = hex(k); x.lineWidth = 12; x.setLineDash([16, 14]); x.beginPath(); x.arc(64, 64, 56, 0, 7); x.stroke();
+        x.setLineDash([]); x.lineWidth = 3; x.beginPath(); x.arc(64, 64, 38, 0, 7); x.stroke();
+        x.fillStyle = hex(k); x.font = '700 30px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d >= 1000 ? '1K' : d, 64, 66);
+      });
+      return [new THREE.MeshStandardMaterial({ map: side, roughness: .4 }), new THREE.MeshStandardMaterial({ map: top, roughness: .35 }), new THREE.MeshStandardMaterial({ map: top, roughness: .35 })];
+    })());
+    s.chipGeo = new THREE.CylinderGeometry(CR, CR, CHT, 40);
+  }
+  function makeStack(s, amount, small) {
+    const { THREE } = s, g = new THREE.Group(), cols = {};
+    E.chipStack(amount, 30).forEach(d => (cols[d] = cols[d] || []).push(d));
+    const keys = Object.keys(cols).map(Number).sort((a, b) => b - a);
+    keys.forEach((d, k) => {
+      const n = Math.min(10, cols[d].length), ox = (k - (keys.length - 1) / 2) * CR * 2.15;
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(s.chipGeo, s.chipMat(d));
+        m.position.set(ox + (Math.random() - .5) * .02, CHT / 2 + i * CHT, (Math.random() - .5) * .02);
+        m.rotation.y = Math.random() * 6; m.castShadow = m.receiveShadow = true;
+        g.add(m);
+      }
+    });
+    if (small) g.scale.setScalar(.8);
+    s.scene.add(g);
+    return g;
+  }
+
+  // ---------- анімації ----------
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function tween(obj, to, ms, opt = {}) {
+    const { THREE } = S;
+    for (let i = S.tweens.length - 1; i >= 0; i--) if (S.tweens[i].obj === obj) S.tweens.splice(i, 1);
+    S.tweens.push({ obj, t0: performance.now() + (opt.delay || 0), ms, arc: opt.arc || 0, done: opt.done,
+      p0: obj.position.clone(), p1: to.pos ? to.pos.clone() : obj.position.clone(),
+      r0: obj.rotation.clone(), r1: to.rot ? new THREE.Euler(to.rot.x, to.rot.y, to.rot.z) : obj.rotation.clone() });
+  }
+  function runTweens(now) {
+    const ts = S.tweens;
+    for (let i = ts.length - 1; i >= 0; i--) {
+      const t = ts[i];
+      if (now < t.t0) continue;
+      const k = Math.min(1, (now - t.t0) / t.ms), e = ease(k);
+      t.obj.position.lerpVectors(t.p0, t.p1, e);
+      if (t.arc) t.obj.position.y += Math.sin(Math.PI * e) * t.arc;
+      t.obj.rotation.set(t.r0.x + (t.r1.x - t.r0.x) * e, t.r0.y + (t.r1.y - t.r0.y) * e, t.r0.z + (t.r1.z - t.r0.z) * e);
+      if (k >= 1) { ts.splice(i, 1); if (t.done) t.done(); }
+    }
+  }
+
+  // ---------- розкладка ----------
+  // k — місце за столом відносно мене (0 — я, унизу), n — скільки гравців
+  const ang = (k, n) => Math.PI / 2 + k * 2 * Math.PI / n;
+  const oval = (a, k) => new S.THREE.Vector3(S.RX * k * Math.cos(a), 0, S.RZ * k * Math.sin(a));
+  function order(v) { const n = v.players.length, st = v.seat >= 0 ? v.seat : 0, r = []; for (let k = 0; k < n; k++) r.push((st + k) % n); return r; }
+
+  // камера: дивиться з мого боку згори; відстань підбирається так, щоб стіл із табличками влазив у #pk-arena
+  function fitCamera() {
+    const { THREE, camera, W, H, RX, RZ } = S;
+    camera.aspect = W / H;
+    camera.fov = S.portrait ? 52 : 40;
+    camera.updateProjectionMatrix();
+    const dir = S.portrait ? new THREE.Vector3(0, .84, .54) : new THREE.Vector3(0, .67, .74);
+    dir.normalize();
+    const look = new THREE.Vector3(0, -.3, S.portrait ? .5 : .6);
+    const side = W >= 1100 && !S.portrait ? 222 : 0;   // ліворуч — табличка лідерів
+    // поля під таблички (півширини/піввисоти) — у частках екрана
+    const sx = Math.max(.4, (W - 2 * side - (S.portrait ? 80 : 120)) / W), sy = Math.max(.5, 1 - (S.portrait ? 56 : 64) / H);
+    const pts = [[RX * 1.24, 0], [-RX * 1.24, 0], [0, RZ * 1.14], [0, -RZ * 1.26], [RX * .9, RZ * .9], [-RX * .9, RZ * .9], [RX * .9, -RZ * .95], [-RX * .9, -RZ * .95]]
+      .map(([x, z]) => new THREE.Vector3(x, .3, z));
+    camera.clearViewOffset();
+    let d = 14, ymid = 0;
+    for (let it = 0; it < 8; it++) {
+      camera.position.copy(look).addScaledVector(dir, d);
+      camera.lookAt(look);
+      camera.updateMatrixWorld();
+      let mx = 0, y0 = 9, y1 = -9;
+      pts.forEach(p => { const q = p.clone().project(camera); mx = Math.max(mx, Math.abs(q.x)); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+      ymid = (y0 + y1) / 2;
+      const need = Math.max(mx / sx, (y1 - y0) / 2 / sy);
+      d *= Math.max(.6, Math.min(1.6, need));
+    }
+    camera.position.copy(look).addScaledVector(dir, d);
+    camera.lookAt(look);
+    // стіл — посередині арени по висоті (а не притиснутий догори)
+    camera.setViewOffset(W, H, 0, -ymid * H / 2, W, H);
+  }
+  function resize() {
+    if (!S) return;
+    const r = S.arena.getBoundingClientRect(), W = Math.max(100, Math.round(r.width)), H = Math.max(100, Math.round(r.height));
+    S.W = W; S.H = H;
+    S.renderer.setSize(W, H, false);
+    S.canvas.style.width = W + 'px'; S.canvas.style.height = H + 'px';
+    const portrait = W / H < .8;
+    if (portrait !== S.portrait) {
+      S.portrait = portrait;
+      S.RX = portrait ? 3.7 : 6.2; S.RZ = portrait ? 5.4 : 3.5;
+      buildTable(S);
+      S.cards.forEach(c => { c.key = null; });
+      if (lastV) sync(lastV);
+    }
+    fitCamera();
+    if (on) { S.renderer.render(S.scene, S.camera); placeUi(); }   // зміна розміру чистить полотно — одразу перемалювати, без блимання
+  }
+
+  // ---------- синхронізація з view ----------
+  function sync(v) {
+    const s = S, { THREE } = s, ord = order(v), n = ord.length, kOf = {};
+    ord.forEach((i, k) => { kOf[i] = k; });
+    const covered = document.body.classList.contains('hand-covered');
+    s.coveredWas = covered;
+    const many = n > 6, oppK = many ? .82 : 1;
+    // карти
+    const want = new Map();
+    v.players.forEach((p, i) => {
+      if (!p.inHand || !p.hole.length || p.out || p.left) return;
+      const a = ang(kOf[i], n), me = i === v.seat;
+      p.hole.forEach((c, k) => {
+        if (p.folded && !me && !p.shown) { want.set(c.id, { c, muck: true }); return; }
+        let pos, rot, sc = oppK;
+        if (me) {
+          // мої — біля краю, трохи нахилені до мене: не закривають мої фішки
+          pos = new THREE.Vector3((k - .5) * .95, .2 + k * .01, s.RZ * .9);
+          rot = { x: .55, y: 0, z: (k - .5) * -.1 };
+          sc = s.portrait ? 1.15 : 1.3;
+          if (p.folded) { pos.y = .02; rot = { x: 0, y: 0, z: Math.PI }; sc = 1; }
+          else if (covered) rot = { x: 0, y: 0, z: Math.PI }, pos.y = .03;
+        } else {
+          const base = oval(a, .76), sd = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar((k - .5) * .42 * oppK);
+          pos = base.add(sd).setY(.01 + k * .004);
+          rot = { x: 0, y: Math.PI / 2 - a + (k - .5) * .15, z: c.hidden ? Math.PI : 0 };
+        }
+        want.set(c.id, { c, pos, rot, sc, mine: me && !p.folded });
+      });
+    });
+    const bk = s.portrait ? 1.12 : 1.35, rest = v.phase === 'handOver' && v.rest ? v.rest : [];
+    v.board.concat(rest).forEach((c, k) => {
+      want.set(c.id, { c, pos: new THREE.Vector3((k - 2) * (CW * bk + .1), .01, s.RZ * .04), rot: { x: 0, y: 0, z: 0 }, sc: bk, ghost: k >= v.board.length });
+    });
+    const best = new Set(), W = v.phase === 'handOver' && v.win;
+    if (W && W.showdown) W.pots.forEach(pt => pt.winners.forEach(w => (W.hands[w] ? W.hands[w].best : []).forEach(id => best.add(id))));
+    let dealN = 0;
+    want.forEach((w, id) => {
+      let rec = s.cards.get(id), fresh = false;
+      if (!rec) { rec = makeCard(s, id); fresh = true; }
+      if (!w.c.hidden && w.c.r && rec.known !== w.c.r + w.c.s) { rec.known = w.c.r + w.c.s; rec.faceMat.map = s.faceTex(w.c); rec.faceMat.needsUpdate = true; }
+      rec.faceMat.emissive.setHex(best.has(id) ? 0x5a4300 : 0x000000);
+      if (rec.faceMat.transparent !== !!w.ghost) { rec.faceMat.transparent = !!w.ghost; rec.faceMat.opacity = w.ghost ? .55 : 1; rec.faceMat.needsUpdate = true; }
+      if (w.muck) {
+        if (!rec.mucked) { rec.mucked = true; tween(rec.obj, { pos: s.DEALER.clone().setY(.02), rot: { x: 0, y: Math.random(), z: Math.PI } }, 450, { arc: .4, done: () => { rec.obj.visible = false; } }); }
+        return;
+      }
+      rec.mucked = false; rec.obj.visible = true;
+      const key = w.pos.toArray().map(x => x.toFixed(3)).join() + '|' + w.rot.x + w.rot.y + w.rot.z + '|' + w.sc;
+      if (rec.key === key) return;
+      rec.key = key;
+      rec.obj.scale.setScalar(w.sc);
+      rec.obj.children.forEach(m => { m.castShadow = !w.mine; });
+      const delay = fresh ? dealN++ * 110 : 0;
+      tween(rec.obj, { pos: w.pos, rot: w.rot }, fresh ? 520 : 450, { delay, arc: fresh ? .5 : .2 });
+    });
+    s.cards.forEach((rec, id) => {
+      if (want.has(id)) return;
+      s.cards.delete(id);
+      tween(rec.obj, { pos: s.DEALER.clone().setY(.02), rot: { x: 0, y: 0, z: Math.PI } }, 450, { arc: .3, done: () => s.scene.remove(rec.obj) });
+    });
+    // ставки
+    const betAt = i => oval(ang(kOf[i], n), i === v.seat ? .5 : .52);
+    v.players.forEach((p, i) => {
+      const b = s.bets.get(i), amt = p.bet;
+      if ((b ? b.amount : 0) === amt) return;
+      if (amt > 0) {
+        const st = makeStack(s, amt, many);
+        st.position.copy(b ? b.g.position : oval(ang(kOf[i], n), 1).setY(.25));
+        if (b) s.scene.remove(b.g);
+        tween(st, { pos: betAt(i) }, 380, { arc: .3 });
+        s.bets.set(i, { g: st, amount: amt });
+      } else if (b) {
+        s.bets.delete(i);
+        tween(b.g, { pos: s.POT }, 450, { arc: .25, done: () => s.scene.remove(b.g) });
+      }
+    });
+    // банк
+    const potNow = v.phase === 'handOver' ? 0 : v.pot - v.players.reduce((t, p) => t + p.bet, 0);
+    if (potNow !== s.pot.amount && v.phase !== 'handOver') {
+      const old = s.pot.g;
+      s.pot.amount = potNow;
+      setTimeout(() => {
+        if (old) s.scene.remove(old);
+        if (s.pot.g && s.pot.g !== old) s.scene.remove(s.pot.g);
+        s.pot.g = s.pot.amount > 0 ? makeStack(s, s.pot.amount) : null;
+        if (s.pot.g) s.pot.g.position.copy(s.POT);
+      }, 460);
+    }
+    if (W && s.pot.g && !s.pot.paid) {
+      s.pot.paid = true;
+      const ws = [...new Set(W.pots.flatMap(p => p.winners))], st = s.pot.g;
+      s.pot.g = null; s.pot.amount = 0;
+      if (ws.length && kOf[ws[0]] != null) setTimeout(() => tween(st, { pos: oval(ang(kOf[ws[0]], n), .86).setY(.1) }, 700, { arc: .6, done: () => setTimeout(() => s.scene.remove(st), 1200) }), 600);
+      else s.scene.remove(st);
+    }
+    if (v.phase !== 'handOver') s.pot.paid = false;
+    plates(v, ord, kOf);
+    bubbles(v, kOf, n);
+  }
+
+  // ---------- таблички й хмаринки (HTML поверх полотна) ----------
+  const v3 = () => new S.THREE.Vector3();
+  function toScreen(p) { const q = v3().copy(p).project(S.camera); return { x: (q.x + 1) / 2 * S.W, y: (1 - q.y) / 2 * S.H }; }
+  function platePos(k, n, me) { return oval(ang(k, n), me ? 1.12 : 1.22).setY(.3); }
+  function plates(v, ord, kOf) {
+    const n = ord.length, s = S;
+    while (s.plates.length < n) { const d = document.createElement('div'); d.className = 'p3-plate'; s.over.append(d); s.plates.push(d); }
+    while (s.plates.length > n) s.plates.pop().remove();
+    const W = v.phase === 'handOver' && v.win, winners = W ? new Set(W.pots.flatMap(p => p.winners)) : new Set();
+    ord.forEach((i, k) => {
+      const p = v.players[i], d = s.plates[k], me = i === v.seat, seat = v.seats && v.seats[i];
+      const turn = v.phase === 'play' && v.turn === i, off = seat && !seat.online && seat.kind !== 'bot';
+      const pos = p.inHand && v.phase !== 'matchOver' ? (i === v.button ? '<i class="p3-d">D</i>' : '') + (i === v.sbSeat ? '<i class="p3-pos">МБ</i>' : i === v.bbSeat ? '<i class="p3-pos">ВБ</i>' : '') : '';
+      const hand = W && W.showdown && W.hands[i] && !p.folded ? `<div class="p3-hand${winners.has(i) ? ' win' : ''}">${esc(W.hands[i].name)}</div>`
+        : p.allin && p.inHand && !p.folded && v.phase !== 'handOver' ? '<div class="p3-hand ai">ВА-БАНК</div>' : '';
+      const html = `${pos}<div class="nm" ${me ? '' : `style="color:${NICK[i % NICK.length]}"`}>${p.isBot ? '🤖 ' : ''}${p.out ? '💀 ' : p.left ? '🚪 ' : ''}${esc(p.name)}</div>`
+        + `<div class="ch">${p.out ? (p.place ? p.place + '-е місце' : 'вибув') : p.broke ? 'без фішок' : fmt(p.chips)}</div>${hand}${turn ? '<div class="p3-tm"></div>' : ''}`;
+      if (d._h !== html) { d.innerHTML = html; d._h = html; }
+      d.className = 'p3-plate' + (me ? ' me' : '') + (turn ? ' turn' : '') + (p.folded && p.inHand ? ' folded' : '') + (p.out || p.left ? ' out' : '') + (off ? ' off' : '') + (winners.has(i) ? ' win' : '');
+      d._k = k; d._n = n; d._me = me;
+    });
+    placeUi();
+  }
+  function placeUi() {
+    const s = S;
+    s.plates.forEach(d => { const q = toScreen(platePos(d._k, d._n, d._me)); d.style.left = q.x + 'px'; d.style.top = q.y + 'px'; });
+    // таймер ходу — смужка, що скорочується
+    const tm = s.over.querySelector('.p3-tm');
+    if (tm && lastX.deadline) tm.style.transform = `scaleX(${Math.max(0, Math.min(1, (lastX.deadline - Date.now()) / (lastX.turnMs || 15000)))})`;
+  }
+  function bubbles(v, kOf, n) {
+    const s = S, feed = v.feed || [];
+    if (!s.seen) { s.seen = v.seq || (feed.length ? feed[feed.length - 1].seq : 0); return; }   // перше малювання — без старих реплік
+    feed.forEach(e => {
+      if (e.seq <= s.seen) return;
+      s.seen = e.seq;
+      const t = { fold: ['Пас', 'fold'], check: ['Чек', ''], call: [e.allin ? 'Ва-банк!' : 'Колл ' + fmt(e.amount || 0), e.allin ? 'gold' : ''],
+        bet: [(e.allin ? 'Ва-банк ' : 'Бет ') + fmt(e.to || 0), 'gold'], raise: [(e.allin ? 'Ва-банк ' : 'Рейз ') + fmt(e.to || 0), 'gold'] }[e.kind];
+      if (!t || kOf[e.seat] == null) return;
+      const q = toScreen(platePos(kOf[e.seat], n, e.seat === v.seat));
+      const d = document.createElement('div');
+      d.className = 'p3-say ' + t[1]; d.textContent = t[0];
+      d.style.left = q.x + 'px'; d.style.top = (q.y - 30) + 'px';
+      s.over.append(d);
+      setTimeout(() => d.remove(), 1900);
+    });
+  }
+
+  function frame() {
+    if (!S) return;
+    requestAnimationFrame(frame);
+    if (!on) return;
+    runTweens(performance.now());   // не час кадру rAF: він буває раніший за performance.now() — анімації стояли
+    if (lastV && document.body.classList.contains('hand-covered') !== S.coveredWas) sync(lastV);
+    S.renderer.render(S.scene, S.camera);
+    placeUi();
+  }
+
+  function apply() {
+    document.body.classList.toggle('pk3d', on && !!S);
+    const b = document.getElementById('btn-3d');
+    if (b) { b.textContent = on ? '2D' : '3D'; b.title = on ? 'Звичайний плаский стіл' : 'Об’ємний стіл (3D)'; }
+  }
+  function ensure() {
+    if (S || loading) return loading;
+    loading = import(THREE_URL).then(THREE => { build(THREE); apply(); if (lastV) { resize(); sync(lastV); } })
+      .catch(() => { on = false; apply(); loading = null; const t = document.getElementById('toast'); if (t) { t.textContent = 'Не вдалося завантажити 3D — лишаємо звичайний стіл'; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3500); } });
+    return loading;
+  }
+
+  window.Poker3D = {
+    get on() { return on; },
+    set(v) {
+      on = !!v;
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* */ }
+      apply();
+      if (on) { ensure(); if (S) { resize(); if (lastV) sync(lastV); } }
+    },
+    toggle() { this.set(!on); },
+    get _s() { return S; },
+    render(v, x) {
+      lastV = v; lastX = x || {};
+      if (!on) return;
+      if (!S) { ensure(); return; }
+      apply();
+      sync(v);
+    },
+    reset() {   // нова гра / інша кімната — прибрати все зі столу
+      if (!S) return;
+      S.cards.forEach(r => S.scene.remove(r.obj)); S.cards.clear();
+      S.bets.forEach(b => S.scene.remove(b.g)); S.bets.clear();
+      if (S.pot.g) S.scene.remove(S.pot.g); S.pot = { g: null, amount: 0, paid: false };
+      S.tweens.length = 0; S.seen = 0; lastV = null;
+    },
+  };
+  apply();
+  if (on) document.addEventListener('DOMContentLoaded', () => { apply(); });
+})();

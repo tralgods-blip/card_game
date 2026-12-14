@@ -695,6 +695,7 @@
       App.winKey = null; App.seenSeq = 0; App.animReady = false; App.endKey = null;
       unhold();
       App.cardAnim.clear(); App.hidden.clear(); App.flipAt.clear(); App.queueEnd = 0;
+      if (window.Poker3D) Poker3D.reset();
     }
     if (!App.role) { show('start'); renderResume(); return; }
     if (App.view) { show('game'); renderGame(App.view); return; }
@@ -895,6 +896,7 @@
     if (fresh.length && fresh.length < 80 && !document.hidden) effects(fresh, v, betRects);
     { const mp = v.seat >= 0 ? v.players[v.seat] : null; document.body.classList.toggle('bj-out', !!mp && mp.out && v.phase !== 'matchOver'); }
     App.animReady = true;
+    if (window.Poker3D) Poker3D.render(v, { deadline: App.deadline, turnMs: TURN_MS });   // 3D-стіл (якщо ввімкнено) малює той самий view
   }
 
   function boardHTML(v, big) {
@@ -1389,6 +1391,7 @@
       } else if ((g.phase === 'street' || g.phase === 'handOver') && !H.stepTimer) syncTimers();
     }, 1000);
     $('#btn-menu').onclick = () => openInfo('menu');
+    $('#btn-3d').onclick = () => { Poker3D.toggle(); if (App.view) renderGame(App.view); };
     // телефон: одна кнопка «Ще» замість ряду кнопок — вспливає список
     $('#btn-more').onclick = e => { e.stopPropagation(); $('#bar-pop').classList.toggle('hidden'); };
     document.addEventListener('click', e => { if (!e.target.closest('#btn-more')) $('#bar-pop').classList.add('hidden'); }, true);

@@ -8,6 +8,7 @@
 const q = new URLSearchParams(location.search), n = +(q.get('n') || 6);
 localStorage.setItem('bridge.name', 'Я');
 localStorage.removeItem('pk.host.v1');
+localStorage.setItem('pk.3d', q.has('3d') ? '1' : '0');   // &3d — об'ємний стіл
 localStorage.setItem('pk.opts.v1', JSON.stringify({ mode: q.get('mode') || 'tour', chips: 1000, speed: 'normal', end: 'h30' }));
 const f = document.getElementById('f');
 f.onload = () => {
@@ -43,6 +44,7 @@ f.onload = () => {
   }
   if (q.has('acts')) for (let k = 0; k < +q.get('acts') && !(g.phase === 'play' && g.turn === 0); k++) one();
   if (q.has('count')) setTimeout(() => { const d = w.document, cb = d.getElementById('cover-btn'), pl = d.querySelector('.pk-seat.me .sp-plate'); document.title = 'cov=' + (cb && cb.style.left + ',' + cb.style.top + ' ' + cb.className) + ' plate=' + (pl && JSON.stringify(pl.getBoundingClientRect())) + ' rest=' + d.querySelectorAll('#pk-board-cards .pk-rest').length + ' board=' + d.querySelectorAll('#pk-board-cards .card:not(.pk-rest)').length + ' pre=' + [...d.querySelectorAll('[data-pre]')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join('|') + ' log=' + (D.H.game.log || D.H.game.feed || []).slice(-4).map(e => (e.seat === 0 ? 'Я:' : e.seat + ':') + e.kind).join(' ') + ' turn=' + D.H.game.turn + ' street=' + D.H.game.street; }, +q.get('count') || 1500);
+  if (q.has('dbg3d')) setInterval(() => { const S = w.Poker3D && w.Poker3D._s; document.title = S ? 'frames=' + S.renderer.info.render.frame + ' calls=' + S.renderer.info.render.calls + ' cam=' + S.camera.position.toArray().map(x => x.toFixed(1)) + ' W=' + S.W + 'x' + S.H + ' lost=' + S.renderer.getContext().isContextLost() + ' cards=' + S.cards.size + ' view=' + JSON.stringify(S.camera.view && [S.camera.view.offsetY|0, S.camera.view.height]) + ' cv=' + S.canvas.width + 'x' + S.canvas.height + ' disp=' + getComputedStyle(S.canvas).display + ' body3d=' + w.document.body.classList.contains('pk3d') + ' tbl=' + !!S.table + ' cnt=' + S.scene.children.length : 'no3d'; }, 300);
   if (q.has('zoom')) setTimeout(() => { const c = w.document.querySelector('#pk-board-cards .card'); if (c) c.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true })); }, 2500);   // навести на спільні карти
   if (q.has('pre')) {   // я вже походив (колл), чекаю інших — видно рядок «Наперед»; ?pre=callany — одразу вибрати
     for (let k = 0; k < 50 && !(g.phase === 'play' && g.turn === 0); k++) one();

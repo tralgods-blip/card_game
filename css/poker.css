@@ -151,3 +151,41 @@ body.is-host .bar #bar-pop [data-open="rules"] { display: block; }
 #pk-zoom .card.pk-rest { opacity: .55; outline: 2px dashed rgba(242, 193, 78, .7); outline-offset: 2px; }
 @keyframes pkZoomIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
 @media (hover: hover) and (pointer: fine) { #pk-board-cards .card { cursor: zoom-in; } }
+
+/* ---------- 3D-стіл (js/poker3d.js): полотно поверх арени, плаский стіл ховається, але тримає розміри ---------- */
+#pk3d, #pk3d-ui { display: none; }
+body.pk3d #pk3d { display: block; position: absolute; left: 0; top: 0; z-index: 1; }
+body.pk3d #pk3d-ui { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+body.pk3d #pk-table { visibility: hidden; }
+body.pk3d #pk-table *, body.pk3d .say, body.pk3d .chip-fly { visibility: hidden !important; }   /* анімації пласкаго столу не просвічують */
+body.pk3d #bj-board { position: relative; z-index: 3; }
+body.pk3d #pk-arena { background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, .0), rgba(0, 0, 0, .55) 75%); }
+.p3-plate { position: absolute; transform: translate(-50%, -50%); min-width: 92px; padding: 4px 11px 6px; border-radius: 12px; text-align: center;
+  background: rgba(6, 22, 15, .8); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); transition: border-color .2s, box-shadow .2s, opacity .3s; }
+.p3-plate .nm { font-weight: 700; font-size: 14px; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.p3-plate.me .nm { color: #fff; }
+.p3-plate .ch { color: var(--gold); font-size: 13px; font-variant-numeric: tabular-nums; }
+.p3-plate.turn { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(242, 193, 78, .5), 0 0 22px rgba(242, 193, 78, .55); }
+.p3-plate.folded { opacity: .45; }
+.p3-plate.out { opacity: .3; }
+.p3-plate.off { filter: grayscale(.8); }
+.p3-plate.win { border-color: #7dffa8; box-shadow: 0 0 0 2px rgba(125, 255, 168, .5), 0 0 26px rgba(125, 255, 168, .6); }
+.p3-tm { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--gold); transform-origin: left; }
+.p3-d, .p3-pos { position: absolute; top: -9px; font-style: normal; font-size: 10.5px; font-weight: 800; line-height: 1; padding: 3px 5px; border-radius: 8px; }
+.p3-d { right: -8px; background: #f4f4f4; color: #111; border-radius: 50%; padding: 3px 5px; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+.p3-pos { left: -8px; background: #1d4f7a; color: #fff; }
+.p3-hand { margin-top: 3px; font-size: 11.5px; padding: 1px 7px; border-radius: 8px; background: rgba(255, 255, 255, .12); white-space: nowrap; }
+.p3-hand.win { background: var(--gold); color: #1a1200; font-weight: 700; }
+.p3-hand.ai { background: #6a1b9a; font-weight: 700; }
+.p3-say { position: absolute; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: 10px; background: rgba(255, 255, 255, .92); color: #111; font-weight: 700; font-size: 13px;
+  white-space: nowrap; animation: p3say 1.8s ease-out forwards; }
+.p3-say.fold { background: rgba(120, 120, 120, .92); color: #fff; }
+.p3-say.gold { background: var(--gold); }
+@keyframes p3say { 0% { opacity: 0; margin-top: 8px; } 12% { opacity: 1; margin-top: 0; } 75% { opacity: 1; } 100% { opacity: 0; margin-top: -10px; } }
+#btn-3d { font-weight: 800; letter-spacing: .5px; min-width: 40px; }
+body.pk3d #btn-3d { color: var(--gold); border-color: rgba(242, 193, 78, .6); }
+@media (max-width: 600px) {
+  .p3-plate { min-width: 64px; padding: 2px 6px 4px; border-radius: 9px; }
+  .p3-plate .nm { font-size: 11.5px; max-width: 86px; } .p3-plate .ch { font-size: 11px; }
+  .p3-hand { font-size: 10px; }
+}
