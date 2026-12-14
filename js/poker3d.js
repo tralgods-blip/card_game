@@ -280,9 +280,9 @@
     if (k >= 1 && a.dir === 'in') { S.camAnim = null; setCam(fin); if (S.table) S.table.scale.y = 1; }
   }
   // мої карти: масштаб і де лежить їхній центр (вздовж мого краю)
-  const MYK = () => S.portrait ? 2.0 : 2.4;
-  const MYZ = () => S.RZ * .93;
-  const myBottom = () => new S.THREE.Vector3(0, .5, MYZ() + CH * MYK() / 2);
+  const MYK = () => S.portrait ? 1.6 : 1.9;
+  const MYZ = () => S.RZ - CH * MYK() / 2 - .18;   // нижній край — ще на сукні, перед бортиком
+  const myBottom = () => new S.THREE.Vector3(0, .05, MYZ() + CH * MYK() / 2);
   function resize() {
     if (!S) return;
     const r = S.arena.getBoundingClientRect(), W = Math.max(100, Math.round(r.width)), H = Math.max(100, Math.round(r.height));
@@ -318,12 +318,12 @@
         if (p.folded && !me && !p.shown) { want.set(c.id, { c, muck: true }); return; }
         let pos, rot, sc = oppK;
         if (me) {
-          // мої — великі, лежать на столі біля мого краю і звисають за бортик до мене
+          // мої — великі, лежать на сукні біля мого краю (у межах столу)
           sc = MYK();
-          pos = new THREE.Vector3((k - .5) * CW * sc * 1.04, .5 + k * .01, MYZ());
-          rot = { x: .12, y: 0, z: (k - .5) * -.06 };
+          pos = new THREE.Vector3((k - .5) * CW * sc * 1.04, .03 + k * .005, MYZ());
+          rot = { x: 0, y: 0, z: (k - .5) * -.06 };
           if (p.folded) { pos = new THREE.Vector3((k - .5) * .5, .02 + k * .004, s.RZ * .7); rot = { x: 0, y: 0, z: Math.PI }; sc = 1; }
-          else if (covered) rot = { x: .12, y: 0, z: Math.PI + (k - .5) * -.06 };
+          else if (covered) rot = { x: 0, y: 0, z: Math.PI + (k - .5) * -.06 };
         } else {
           const base = oval(a, .76), sd = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar((k - .5) * .42 * oppK);
           pos = base.add(sd).setY(.01 + k * .004);
