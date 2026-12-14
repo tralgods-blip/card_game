@@ -508,7 +508,7 @@
         const sp = H.specs.find(x => x.token === token);
         if (sp) { if (sp.conn && sp.conn !== conn) try { sp.conn.close(); } catch (e) { /* ignore */ } sp.conn = conn; }
         else {
-          if (H.specs.length >= 12) { send(conn, { t: 'err', msg: 'Забагато глядачів.', fatal: true }); setTimeout(() => conn.close(), 800); return; }
+          if (H.specs.length + H.seats.length >= 15) { send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 15 людей).', fatal: true }); setTimeout(() => conn.close(), 800); return; }
           H.specs.push({ token, name, conn, login });
           toast(`${name} дивиться гру — зайде замість бота після роздачі`, 4000);
         }
@@ -516,7 +516,7 @@
         return;
       }
       if (H.seats.length >= E.MAX_PLAYERS) {
-        send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 12).', fatal: true });
+        send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 15).', fatal: true });
         setTimeout(() => conn.close(), 800);
         return;
       }
@@ -825,7 +825,7 @@
     H.seats.forEach(s => { s.auto = false; });
     // глядачі — у лобі звичайними гравцями
     for (const sp of H.specs.splice(0)) {
-      if (H.seats.length >= E.MAX_PLAYERS) { send(sp.conn, { t: 'err', msg: 'Кімната заповнена (максимум 12).', fatal: true }); continue; }
+      if (H.seats.length >= E.MAX_PLAYERS) { send(sp.conn, { t: 'err', msg: 'Кімната заповнена (максимум 15).', fatal: true }); continue; }
       H.seats.push({ token: sp.token, name: uniqName(sp.name), kind: 'human', conn: sp.conn, online: true, login: sp.login });
     }
     hostChanged();
@@ -1512,6 +1512,7 @@
           ${!p.online ? '<span class="badge">офлайн</span>' : ''}</div>` : ''}
       </div>`;
     };
+    $('#arena').classList.toggle('dense', n >= 12);   // 13–15 гравців: плитки суперників компактніші, щоб бокові колонки не наїжджали на верхній ряд
     $('#opp-left').innerHTML = leftSeats.map(tile).join('');
     $('#opp-top').innerHTML = topSeats.map(tile).join('');
     $('#opp-right').innerHTML = rightSeats.map(tile).join('');

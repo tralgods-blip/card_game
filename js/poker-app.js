@@ -128,6 +128,8 @@
   //                               ХОСТ
   // =====================================================================
   const meIdx = () => H.seats.findIndex(s => s.kind === 'host');
+  const ROOM_MAX = 15;   // людей у кімнаті разом: гравці + ті, хто чекає/дивиться
+  const roomFull = () => H.seats.length + H.specs.length >= ROOM_MAX;
   // чат (js/chat.js): хост перевіряє повідомлення, зберігає історію в стані кімнати й розсилає всім — гравцям, їхнім «дзеркалам», глядачам
   function hostChat(name, text) {
     const m = Chat.make(name, text);
@@ -263,14 +265,24 @@
         const sp = H.specs.find(x => x.token === token);
         if (sp) sp.conn = conn;
         else {
-          if (H.specs.length >= 12) { send(conn, { t: 'err', msg: 'Забагато глядачів.', fatal: true }); setTimeout(() => conn.close(), 800); return; }
+          if (roomFull()) { send(conn, { t: 'err', msg: `Кімната заповнена (максимум ${ROOM_MAX} людей).`, fatal: true }); setTimeout(() => conn.close(), 800); return; }
           H.specs.push({ token, name, conn, login });
           toast(`${name} дивиться гру`, 4000);
         }
         hostChanged();
         return;
       }
-      if (H.seats.length >= E.MAX_PLAYERS) { send(conn, { t: 'err', msg: `Стіл повний (максимум ${E.MAX_PLAYERS}).`, fatal: true }); setTimeout(() => conn.close(), 800); return; }
+      if (H.seats.length >= E.MAX_PLAYERS) {   // стіл повний — чекає в лобі (сяде, щойно звільниться місце; інакше дивиться гру)
+        const sp = H.specs.find(x => x.token === token);
+        if (sp) sp.conn = conn;
+        else {
+          if (roomFull()) { send(conn, { t: 'err', msg: `Кімната заповнена (максимум ${ROOM_MAX} людей).`, fatal: true }); setTimeout(() => conn.close(), 800); return; }
+          H.specs.push({ token, name, conn, login });
+          toast(`${name} чекає місця — стіл повний`, 4000);
+        }
+        hostChanged();
+        return;
+      }
       H.seats.push({ token, name: uniqName(name), kind: 'human', conn, online: true, login, dev: d.dev });
       toast(`${name} приєднується`);
       hostChanged();
@@ -379,7 +391,7 @@
   function hostSave() { RoomTime.touch('holdem', App.code, !!H.game); try { const st = hostState(); localStorage.setItem(LS_HOST, JSON.stringify(st)); RoomSync.push('holdem', App.code, 'host', st); } catch (e) { /* */ } }
   function lobbyPayload() {
     const pk = H.parked && H.parked.game;
-    return { code: App.code, opts: H.opts, seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })),
+    return { code: App.code, opts: H.opts, wait: H.specs.map(x => x.name), seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })),
       parked: pk ? { hand: pk.hand, names: pk.players.filter(p => !p.out && !p.left).map(p => p.name) } : null };
   }
   function gameView(i) {
@@ -399,7 +411,13 @@
       H.specs.forEach(x => send(x.conn, { t: 'view', v: gameView(-1) }));
       setView(gameView(meIdx()));
     } else {
+      while (H.specs.length && H.seats.length < E.MAX_PLAYERS) {
+        const x = H.specs.shift();
+        H.seats.push({ token: x.token, name: uniqName(x.name), kind: 'human', conn: x.conn, online: true, login: x.login });
+        toast(`${x.name} сідає за стіл`, 3000);
+      }
       const L = lobbyPayload();
+      H.specs.forEach(x => send(x.conn, { t: 'lobby', lobby: { ...L, me: -1 } }));
       H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'lobby', lobby: { ...L, me: i } }); M().each(i, c => send(c, { t: 'lobby', lobby: { ...L, me: i } })); });
       App.lobby = { ...L, me: meIdx() };
       App.view = null;
@@ -508,8 +526,7 @@
   }
   function hostStart() {
     if (H.seats.length + H.specs.length < E.MIN_PLAYERS) { toast('Потрібно щонайменше 2 гравці — додайте бота'); return; }
-    H.specs.forEach(x => { if (H.seats.length < E.MAX_PLAYERS) H.seats.push({ token: x.token, name: uniqName(x.name), kind: 'human', conn: x.conn, online: true, login: x.login }); });
-    H.specs = [];
+    H.specs = H.specs.filter(x => { if (H.seats.length >= E.MAX_PLAYERS) return true; H.seats.push({ token: x.token, name: uniqName(x.name), kind: 'human', conn: x.conn, online: true, login: x.login }); return false; });
     H.parked = null;
     H.game = E.newMatch(H.seats.map(s => ({ name: s.name, isBot: s.kind === 'bot' })), H.opts);
     H.dealSeq = 0;
@@ -726,6 +743,11 @@
         ${host && s.kind !== 'host' ? `<button class="btn small x" data-rm="${i}" title="Прибрати">✕</button>` : ''}
       </li>`).join('') : '<li class="muted">Чекаємо на зв’язок з хостом…</li>';
     $('#btn-addbot').disabled = seats.length >= E.MAX_PLAYERS;
+    const wt = (L && L.wait) || [];
+    let wl = $('#l-wait');
+    if (!wl) { wl = document.createElement('div'); wl.id = 'l-wait'; wl.className = 'l-wait'; $('#l-seats').after(wl); }
+    wl.classList.toggle('hidden', !wt.length);
+    wl.innerHTML = wt.length ? `<b>⏳ Чекають місця (${wt.length}):</b> ${wt.map(esc).join(', ')}` + (L.me < 0 && App.role !== 'host' ? '<div class="muted small">Стіл повний — ви в черзі. Сядете, щойно звільниться місце; якщо гра почнеться раніше — дивитиметесь її.</div>' : '') : '';
     document.querySelectorAll('#l-opts .seg').forEach(seg => {
       seg.querySelectorAll('button').forEach(b => { b.classList.toggle('on', String(o[seg.dataset.opt]) === b.dataset.v); b.disabled = !host; });
     });

@@ -132,7 +132,12 @@ body.is-host .client-only { display: none !important; }
   grid-template-areas: "top top top" "left center right";
 }
 .opp-row { grid-area: top; align-self: start; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
-.opp-col { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.opp-col { display: flex; flex-direction: column; justify-content: safe center; gap: 8px; }
+#arena.dense .opp-col { gap: 5px; }
+#arena.dense .opp { padding: 4px 8px; gap: 1px; }
+#arena.dense .opp .o-cards { height: 36px; }
+#arena.dense .opp .mini-back { width: 22px; height: 31px; margin-left: -14px; }
+#arena.dense .opp .mini-back:first-child { margin-left: 0; }
 #opp-left { grid-area: left; }
 #opp-right { grid-area: right; }
 #center {
@@ -851,3 +856,5 @@ body.in-game.liar-out #game > .bar, body.in-game.bj-out #game > .bar { position:
 .chat-badge.team { background: var(--tc); }
 #chat-btn.team-new { border-color: var(--tc); box-shadow: 0 0 0 2px var(--tc), 0 0 12px var(--tc); animation: chatTeamPulse 1.4s ease-in-out infinite; }
 @keyframes chatTeamPulse { 50% { box-shadow: 0 0 0 2px var(--tc), 0 0 2px var(--tc); } }
+.l-wait { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: rgba(242, 193, 78, .1); border: 1px dashed rgba(242, 193, 78, .45); font-size: 14px; }
+.l-wait.hidden { display: none; }

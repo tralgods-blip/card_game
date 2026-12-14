@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Черга в лобі — тест мережі</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:640px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style></head>
+<body><pre id="out">старт…</pre><iframe id="a"></iframe><iframe id="b"></iframe>
+<script>
+/* ?game=holdem|bj — стіл повний: новий гравець чекає в лобі, сідає, щойно звільнилось місце; почали без місця — дивиться гру. */
+const CFG = { bj: ['blackjack.html', 'BJDebug', 'bj'], holdem: ['holdem.html', 'PokerDebug', 'pk'] };
+const game = new URLSearchParams(location.search).get('game') || 'holdem', [page, dbg, pre] = CFG[game];
+const out = document.getElementById('out');
+const log = s => { out.textContent += '\n' + s; fetch('/__e2e?' + encodeURIComponent('queue ' + game + ': ' + s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(200); } throw new Error('таймаут: ' + what); }
+const fa = document.getElementById('a'), fb = document.getElementById('b');
+const load = f => new Promise(r => { f.onload = () => r(f.contentWindow); f.src = '../' + page; });
+(async () => {
+  try {
+    ['host', 'client'].forEach(k => localStorage.removeItem(pre + '.' + k + '.v1')); sessionStorage.clear();
+    const [a, b] = await Promise.all([load(fa), load(fb)]);
+    await until(() => a[dbg] && b[dbg], 15000, 'сторінки');
+    a.Account.set('хост', '1111', false); b.Account.set('друг', '2222', false);
+    a.document.getElementById('in-name').value = 'Хост'; b.document.getElementById('in-name').value = 'Друг';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a[dbg].App.netState), 30000, 'кімната відкрита');
+    const D = a[dbg], MAX = D.E.MAX_PLAYERS;
+    while (D.H.seats.length < MAX) D.hostAddBot();
+    log(`за столом ${D.H.seats.length}/${MAX}`);
+    b.document.getElementById('in-code').value = D.App.code;
+    b.document.getElementById('btn-join').click();
+    await until(() => D.H.specs.length === 1 && b[dbg].App.lobby, 30000, 'друг у черзі');
+    await sleep(600);
+    const wl = b.document.getElementById('l-wait');
+    log(`друг у черзі: місць ${D.H.seats.length}, чекає ${D.H.specs.length}; у друга лобі me=${b[dbg].App.lobby.me}; напис: ${wl && !wl.classList.contains('hidden') ? wl.textContent.slice(0, 60) : 'НЕМА'}`);
+    const hw = a.document.getElementById('l-wait');
+    log('у хоста видно чергу: ' + !!(hw && /Друг/.test(hw.textContent)));
+    // звільнилось місце — сідає
+    const bot = D.H.seats.findIndex(s => s.kind === 'bot');
+    D.hostKick(bot);
+    await until(() => b[dbg].App.lobby && b[dbg].App.lobby.me >= 0, 10000, 'друг сів');
+    log(`після звільнення місця: друг сидить (me=${b[dbg].App.lobby.me}), черга ${D.H.specs.length}`);
+    // ще бот — стіл знову повний; новий у черзі не втрачається на старті, а дивиться
+    log((D.H.specs.length === 0 && b[dbg].App.lobby.me >= 0 && wl && hw) ? 'QUEUE OK' : 'QUEUE FAIL');
+  } catch (e) { log('ПОМИЛКА: ' + e.message); }
+})();
+</script></body></html>

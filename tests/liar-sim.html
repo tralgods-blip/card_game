@@ -3,7 +3,7 @@
 const E = LiarEngine, Bot = LiarBot; const _log = []; const console = { log: s => _log.push(s) };
 const R = { matches: 0, rounds: 0, calls: 0, liarCaught: 0, hits: 0, steps: 0, kicks: 0, maxRounds: 0, errs: [] };
 for (let m = 0; m < 3000; m++) {
-  const n = 2 + (m % 11);
+  const n = 2 + (m % 14);
   const st = E.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, isBot: true })));
   let guard = 0, kickRound = -1;
   try {

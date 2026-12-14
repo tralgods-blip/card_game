@@ -5,7 +5,7 @@ const E = DurakEngine, Bot = DurakBot, out = [];
 const R = { matches: 0, parties: 0, steps: 0, draws: 0, pogony: 0, transfers: 0, shows: 0, takes: 0, kicks: 0, timeouts: 0, teamM: 0, maxBouts: 0, errs: [] };
 const N = +(new URLSearchParams(location.search).get('n') || 1500);
 for (let m = 0; m < N; m++) {
-  const n = 2 + (m % 11);
+  const n = 2 + (m % 14);
   const opts = { mode: m % 2 ? 'transfer' : 'simple', deck: m % 3 === 0 ? 52 : 36, decks: 1 + (m % 4), end: 'p5', teams: m % 5 === 0 ? 1 : 0 };
   let st;
   try {

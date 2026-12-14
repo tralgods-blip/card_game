@@ -9,7 +9,7 @@
   const SUIT_SYM = { S: '♠', C: '♣', D: '♦', H: '♥' };
   const SUIT_NAME = { S: 'піки', C: 'хрести', D: 'бубни', H: 'черви' };
   const RANK_SHORT = { 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', J: 'В', Q: 'Д', K: 'К', A: 'Т' };
-  const MIN_PLAYERS = 2, MAX_PLAYERS = 12;
+  const MIN_PLAYERS = 2, MAX_PLAYERS = 15;
 
   function decksFor(n) { return n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4; }
   // скільки однакових карт підряд потрібно для «Брідж»: 1–2 колоди — 4, 3 колоди — 6, 4 колоди — 8

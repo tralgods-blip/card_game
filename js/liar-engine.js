@@ -14,7 +14,7 @@
   const RANK_SHORT = { K: 'К', Q: 'Д', A: 'Т', X: '★' };
   const SUITS = ['H', 'D', 'S', 'C'];
   const SUIT_SYM = { H: '♥', D: '♦', S: '♠', C: '♣' };
-  const MIN_PLAYERS = 2, MAX_PLAYERS = 12, HAND = 5, CHAMBERS = 6;
+  const MIN_PLAYERS = 2, MAX_PLAYERS = 15, HAND = 5, CHAMBERS = 6;
   const TURN_MS = 60000;   // хвилина на хід
 
   // склад колоди на n гравців: 5n карт; джокери ≈ 10 %, решта порівну К/Д/Т (зайві 1–2 карти — випадковим номіналам)

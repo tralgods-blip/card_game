@@ -250,14 +250,14 @@
         const sp = H.specs.find(x => x.token === token);
         if (sp) sp.conn = conn;
         else {
-          if (H.specs.length >= 12) { send(conn, { t: 'err', msg: 'Забагато глядачів.', fatal: true }); setTimeout(() => conn.close(), 800); return; }
+          if (H.specs.length + H.seats.length >= 15) { send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 15 людей).', fatal: true }); setTimeout(() => conn.close(), 800); return; }
           H.specs.push({ token, name, conn, login });
           toast(`${name} дивиться гру — зіграє з наступної`, 4000);
         }
         hostChanged();
         return;
       }
-      if (H.seats.length >= E.MAX_PLAYERS) { send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 12).', fatal: true }); setTimeout(() => conn.close(), 800); return; }
+      if (H.seats.length >= E.MAX_PLAYERS) { send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 15).', fatal: true }); setTimeout(() => conn.close(), 800); return; }
       H.seats.push({ token, name: uniqName(name), kind: 'human', conn, online: true, login, dev: d.dev });
       toast(`${name} приєднується`);
       hostChanged();
