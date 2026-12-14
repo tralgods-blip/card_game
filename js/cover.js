@@ -33,6 +33,7 @@
   }
 
   window.Cover = {
+    place() { place(); },   // 3D-стіл рухає мою табличку сам — кличе це після розкладки
     init(c) {
       cfg = c;
       if (c.leak) {
