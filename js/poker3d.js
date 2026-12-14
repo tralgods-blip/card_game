@@ -59,7 +59,8 @@
     const { THREE } = s;
     if (s.table) { s.scene.remove(s.table); }
     const g = new THREE.Group(), RX = s.RX, RZ = s.RZ;
-    const ell = k => { const sh = new THREE.Shape(); sh.absellipse(0, 0, RX * k, RZ * k, 0, Math.PI * 2, false, 0); return sh; };
+    // еліпс із точок, без повторення першої в кінці (absellipse давав нульовий відрізок — на бортику праворуч була щілина)
+    const ell = k => { const pts = []; for (let i = 0; i < 160; i++) { const a = i / 160 * Math.PI * 2; pts.push(new THREE.Vector2(RX * k * Math.cos(a), RZ * k * Math.sin(a))); } return new THREE.Shape(pts); };
     const feltTex = s.canvasTex(2048, Math.round(2048 * RZ / RX), (x, w, h) => {
       const gr = x.createRadialGradient(w / 2, h * .45, 50, w / 2, h / 2, Math.max(w, h) * .55);
       gr.addColorStop(0, '#1f8a55'); gr.addColorStop(.6, '#156b40'); gr.addColorStop(1, '#0b4027');
@@ -96,19 +97,32 @@
   function makeCardsKit(s) {
     const { THREE } = s, RED = { H: 1, D: 1 }, cache = {};
     const rr = (x, X, Y, W, H, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); };
-    s.faceTex = c => cache[c.r + c.s] || (cache[c.r + c.s] = s.canvasTex(256, 364, (x, w, h) => {
-      rr(x, 2, 2, w - 4, h - 4, 22); x.fillStyle = '#fbfaf6'; x.fill(); x.strokeStyle = '#d8d4c8'; x.lineWidth = 3; x.stroke();
-      const col = RED[c.s] ? '#c8202c' : '#16161a', sym = E.SUIT_SYM[c.s], lab = E.RANK_LABEL[c.r] || c.r;
-      x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
-      const corner = () => { x.font = '700 62px Georgia, serif'; x.fillText(lab, 40, 46); x.font = '50px serif'; x.fillText(sym, 40, 100); };
-      corner(); x.save(); x.translate(w, h); x.rotate(Math.PI); corner(); x.restore();
-      if ('JQK'.includes(c.r)) {
-        rr(x, 70, 70, w - 140, h - 140, 12); x.strokeStyle = col; x.lineWidth = 4; x.stroke();
-        x.fillStyle = RED[c.s] ? 'rgba(200,32,44,.08)' : 'rgba(20,20,30,.07)'; x.fill();
-        x.fillStyle = col; x.font = '700 120px Georgia, serif'; x.fillText(lab, w / 2, h / 2 - 22);
-        x.font = '70px serif'; x.fillText(sym, w / 2, h / 2 + 70);
-      } else { x.font = (c.r === 'A' ? 170 : 120) + 'px serif'; x.fillText(sym, w / 2, h / 2 + 8); }
-    }));
+    // лице — та сама колода «великий індекс», що й у HTML: великий номінал+масть ліворуч угорі, велика масть праворуч унизу;
+    // В/Д/К/Т — картинка img/cards/*.png (домальовується, коли завантажиться)
+    s.faceTex = c => {
+      const k = c.r + c.s;
+      if (cache[k]) return cache[k];
+      const col = RED[c.s] ? '#c8202c' : '#16161a', sym = E.SUIT_SYM[c.s], lab = E.RANK_LABEL[c.r] || c.r, pic = 'JQKA'.includes(c.r);
+      let img = null;
+      const draw = (x, w, h) => {
+        x.clearRect(0, 0, w, h);
+        rr(x, 2, 2, w - 4, h - 4, 22); x.fillStyle = '#fdfcf8'; x.fill(); x.strokeStyle = '#cfcabd'; x.lineWidth = 3; x.stroke();
+        if (img) { x.save(); rr(x, 2, 2, w - 4, h - 4, 22); x.clip(); x.drawImage(img, 0, 0, w, h); x.restore(); }
+        x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+        // плашки під позначки на картинках
+        if (pic) { x.fillStyle = '#fff'; rr(x, 0, 0, 108, 150, 18); x.fill(); rr(x, w - 104, h - 104, 104, 104, 18); x.fill(); x.fillStyle = col; }
+        x.font = `900 ${lab.length > 1 ? 74 : 92}px "Arial Black", Arial, sans-serif`; x.fillText(lab, 54, 84);
+        x.font = '64px "Segoe UI Symbol", "DejaVu Sans", sans-serif'; x.fillText(sym, 54, 142);
+        x.font = `${pic ? 92 : 170}px "Segoe UI Symbol", "DejaVu Sans", sans-serif`; x.textAlign = 'right'; x.fillText(sym, w - 12, h - (pic ? 14 : 16));
+      };
+      const t = cache[k] = s.canvasTex(256, 364, draw);
+      if (pic) {
+        const im = new Image();
+        im.onload = () => { img = im; draw(t.image.getContext('2d'), 256, 364); t.needsUpdate = true; };
+        im.src = `img/cards/${c.r}${c.s}.png`;
+      }
+      return t;
+    };
     const back = s.canvasTex(256, 364, (x, w, h) => {
       rr(x, 2, 2, w - 4, h - 4, 22); x.fillStyle = '#fbfaf6'; x.fill();
       rr(x, 14, 14, w - 28, h - 28, 14); x.fillStyle = '#8c1d2c'; x.fill();
@@ -209,9 +223,11 @@
     dir.normalize();
     const look = new THREE.Vector3(0, -.3, S.portrait ? .5 : .6);
     const side = W >= 1100 && !S.portrait ? 222 : 0;   // ліворуч — табличка лідерів
-    // поля під таблички (півширини/піввисоти) — у частках екрана
-    const sx = Math.max(.4, (W - 2 * side - (S.portrait ? 80 : 120)) / W), sy = Math.max(.5, 1 - (S.portrait ? 56 : 64) / H);
-    const pts = [[RX * 1.24, 0], [-RX * 1.24, 0], [0, RZ * 1.14], [0, -RZ * 1.26], [RX * .9, RZ * .9], [-RX * .9, RZ * .9], [RX * .9, -RZ * .95], [-RX * .9, -RZ * .95]]
+    const sx = Math.max(.4, (W - 2 * side - (S.portrait ? 80 : 120)) / W);
+    // зверху — під табличку; знизу — під мої карти й мою табличку (вони під столом, не в 3D)
+    const mt = S.portrait ? 34 : 40, mb = S.fitMine ? myCardH() + (S.portrait ? 50 : 60) : 40;
+    const yTop = 1 - 2 * mt / H, yBot = -1 + 2 * mb / H, span = Math.max(.4, yTop - yBot);
+    const pts = [[RX * 1.24, 0], [-RX * 1.24, 0], [0, RZ * 1.15], [0, -RZ * 1.26], [RX * .9, RZ * .95], [-RX * .9, RZ * .95], [RX * .9, -RZ * .95], [-RX * .9, -RZ * .95]]
       .map(([x, z]) => new THREE.Vector3(x, .3, z));
     camera.clearViewOffset();
     let d = 14, ymid = 0;
@@ -222,14 +238,16 @@
       let mx = 0, y0 = 9, y1 = -9;
       pts.forEach(p => { const q = p.clone().project(camera); mx = Math.max(mx, Math.abs(q.x)); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
       ymid = (y0 + y1) / 2;
-      const need = Math.max(mx / sx, (y1 - y0) / 2 / sy);
+      const need = Math.max(mx / sx, (y1 - y0) / span);
       d *= Math.max(.6, Math.min(1.6, need));
     }
     camera.position.copy(look).addScaledVector(dir, d);
     camera.lookAt(look);
-    // стіл — посередині арени по висоті (а не притиснутий догори)
-    camera.setViewOffset(W, H, 0, -ymid * H / 2, W, H);
+    // стіл — між верхнім і нижнім полем
+    camera.setViewOffset(W, H, 0, ((yTop + yBot) / 2 - ymid) * H / 2, W, H);
   }
+  const myCardW = () => S.portrait || S.W < 600 ? 54 : 74;   // як у 2D
+  const myCardH = () => Math.round(myCardW() * 1.42);
   function resize() {
     if (!S) return;
     const r = S.arena.getBoundingClientRect(), W = Math.max(100, Math.round(r.width)), H = Math.max(100, Math.round(r.height));
@@ -242,7 +260,7 @@
       S.RX = portrait ? 3.7 : 6.2; S.RZ = portrait ? 5.4 : 3.5;
       buildTable(S);
       S.cards.forEach(c => { c.key = null; });
-      if (lastV) sync(lastV);
+      if (lastV) { S.snap = true; sync(lastV); S.snap = false; }   // стіл перебудовано — карти одразу на нові місця, без польоту
     }
     fitCamera();
     if (on) { S.renderer.render(S.scene, S.camera); placeUi(); }   // зміна розміру чистить полотно — одразу перемалювати, без блимання
@@ -260,6 +278,7 @@
     v.players.forEach((p, i) => {
       if (!p.inHand || !p.hole.length || p.out || p.left) return;
       const a = ang(kOf[i], n), me = i === v.seat;
+      if (me) return;   // мої карти — звичайні, під столом (mine())
       p.hole.forEach((c, k) => {
         if (p.folded && !me && !p.shown) { want.set(c.id, { c, muck: true }); return; }
         let pos, rot, sc = oppK;
@@ -301,6 +320,7 @@
       rec.key = key;
       rec.obj.scale.setScalar(w.sc);
       rec.obj.children.forEach(m => { m.castShadow = !w.mine; });
+      if (s.snap) { s.tweens = s.tweens.filter(t => t.obj !== rec.obj); rec.obj.position.copy(w.pos); rec.obj.rotation.set(w.rot.x, w.rot.y, w.rot.z); return; }
       const delay = fresh ? dealN++ * 110 : 0;
       tween(rec.obj, { pos: w.pos, rot: w.rot }, fresh ? 520 : 450, { delay, arc: fresh ? .5 : .2 });
     });
@@ -346,13 +366,36 @@
     }
     if (v.phase !== 'handOver') s.pot.paid = false;
     plates(v, ord, kOf);
+    mine(v);
     bubbles(v, kOf, n);
+  }
+  // мої карти — звичайні HTML-карти під столом (у 3D вони обрізались краєм); ті самі класи, що в 2D: «сховати карти» працює
+  function mine(v) {
+    const s = S, p = v.seat >= 0 ? v.players[v.seat] : null, mk = lastX.cardHTML;
+    const has = !!(p && mk && p.inHand && p.hole.length && !p.out && !p.left);
+    // місце під мої карти тримаємо, поки я за столом (щоб стіл не стрибав між роздачами)
+    const seated = !!(p && !p.out && !p.left);
+    if (!!s.fitMine !== seated) { s.fitMine = seated; fitCamera(); }
+    s.mine = has;
+    if (!s.mineEl) { s.mineEl = document.createElement('div'); s.mineEl.className = 'pk-seat me p3-mine'; s.over.append(s.mineEl); }
+    if (!has) { s.mineEl.innerHTML = ''; s.mineEl._h = ''; return; }
+    const W = v.phase === 'handOver' && v.win, show = W && W.showdown && W.hands[v.seat] && !p.folded;
+    const winners = W ? new Set(W.pots.flatMap(x => x.winners)) : new Set(), best = show ? new Set(W.hands[v.seat].best) : null;
+    const cls = c => show ? (best.has(c.id) && winners.has(v.seat) ? 'best' : 'dim') : '';
+    const html = `<div class="pk-hole${p.folded ? ' folded' : ''}" style="--cw:${myCardW()}px">${p.hole.map((c, k) => mk(c, cls(c), `--n:${k}`)).join('')}</div>`;
+    if (s.mineEl._h !== html) { s.mineEl.innerHTML = html; s.mineEl._h = html; }
   }
 
   // ---------- таблички й хмаринки (HTML поверх полотна) ----------
   const v3 = () => new S.THREE.Vector3();
   function toScreen(p) { const q = v3().copy(p).project(S.camera); return { x: (q.x + 1) / 2 * S.W, y: (1 - q.y) / 2 * S.H }; }
   function platePos(k, n, me) { return oval(ang(k, n), me ? 1.12 : 1.22).setY(.3); }
+  // де на екрані табличка: моя — під моїми картами, під столом
+  function plateScreen(k, n, me) {
+    if (!me || !S.fitMine) return toScreen(platePos(k, n, me));
+    const rail = toScreen(oval(Math.PI / 2, 1.16).setY(.1));
+    return { x: rail.x, y: rail.y + myCardH() + 42 };
+  }
   function plates(v, ord, kOf) {
     const n = ord.length, s = S;
     while (s.plates.length < n) { const d = document.createElement('div'); d.className = 'p3-plate'; s.over.append(d); s.plates.push(d); }
@@ -374,7 +417,8 @@
   }
   function placeUi() {
     const s = S;
-    s.plates.forEach(d => { const q = toScreen(platePos(d._k, d._n, d._me)); d.style.left = q.x + 'px'; d.style.top = q.y + 'px'; });
+    s.plates.forEach(d => { const q = plateScreen(d._k, d._n, d._me); d.style.left = q.x + 'px'; d.style.top = q.y + 'px'; });
+    if (s.mineEl && s.mine) { const rail = toScreen(oval(Math.PI / 2, 1.16).setY(.1)); s.mineEl.style.left = rail.x + 'px'; s.mineEl.style.top = (rail.y + 4 + myCardH() / 2) + 'px'; }
     // таймер ходу — смужка, що скорочується
     const tm = s.over.querySelector('.p3-tm');
     if (tm && lastX.deadline) tm.style.transform = `scaleX(${Math.max(0, Math.min(1, (lastX.deadline - Date.now()) / (lastX.turnMs || 15000)))})`;
@@ -388,7 +432,7 @@
       const t = { fold: ['Пас', 'fold'], check: ['Чек', ''], call: [e.allin ? 'Ва-банк!' : 'Колл ' + fmt(e.amount || 0), e.allin ? 'gold' : ''],
         bet: [(e.allin ? 'Ва-банк ' : 'Бет ') + fmt(e.to || 0), 'gold'], raise: [(e.allin ? 'Ва-банк ' : 'Рейз ') + fmt(e.to || 0), 'gold'] }[e.kind];
       if (!t || kOf[e.seat] == null) return;
-      const q = toScreen(platePos(kOf[e.seat], n, e.seat === v.seat));
+      const q = plateScreen(kOf[e.seat], n, e.seat === v.seat);
       const d = document.createElement('div');
       d.className = 'p3-say ' + t[1]; d.textContent = t[0];
       d.style.left = q.x + 'px'; d.style.top = (q.y - 30) + 'px';

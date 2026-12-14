@@ -158,8 +158,6 @@ body.pk3d #pk3d { display: block; position: absolute; left: 0; top: 0; z-index: 
 body.pk3d #pk3d-ui { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 body.pk3d #pk-table { visibility: hidden; }
 body.pk3d #pk-table *, body.pk3d .say, body.pk3d .chip-fly { visibility: hidden !important; }   /* анімації пласкаго столу не просвічують */
-body.pk3d #bj-board { position: relative; z-index: 3; }
-body.pk3d #pk-arena { background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, .0), rgba(0, 0, 0, .55) 75%); }
 .p3-plate { position: absolute; transform: translate(-50%, -50%); min-width: 92px; padding: 4px 11px 6px; border-radius: 12px; text-align: center;
   background: rgba(6, 22, 15, .8); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); transition: border-color .2s, box-shadow .2s, opacity .3s; }
 .p3-plate .nm { font-weight: 700; font-size: 14px; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
@@ -189,3 +187,6 @@ body.pk3d #btn-3d { color: var(--gold); border-color: rgba(242, 193, 78, .6); }
   .p3-plate .nm { font-size: 11.5px; max-width: 86px; } .p3-plate .ch { font-size: 11px; }
   .p3-hand { font-size: 10px; }
 }
+/* мої карти в 3D — звичайні, під столом (js/poker3d.js mine()) */
+.p3-mine { width: auto; z-index: 3; }
+.p3-mine .pk-hole > .card { box-shadow: 0 6px 16px rgba(0, 0, 0, .55); }

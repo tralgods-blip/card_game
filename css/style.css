@@ -269,19 +269,21 @@ body.is-host .client-only { display: none !important; }
   font-family: Georgia, "Times New Roman", serif;
 }
 .card.red { color: var(--red); }
-.card .c-tl, .card .c-br { position: absolute; font-size: calc(var(--cw) * .25); line-height: .95; text-align: center; font-weight: 700; }
-.card .c-tl { top: 4px; left: 5px; }
-.card .c-br { bottom: 4px; right: 5px; transform: rotate(180deg); }
-.card .c-mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--cw) * .52); }
-.card .c-tl, .card .c-br { z-index: 1; }
-/* В, Д, К, Т — картинка на всю карту, поверх кутків — наші позначки на білій плашці */
+/* Колода «великий індекс» (як у сучасних онлайн-покер-румах): великий номінал і масть ліворуч угорі — видно навіть у віялі,
+ * велика масть праворуч унизу; на В/Д/К/Т — картинка, поверх неї ті самі позначки на білих плашках */
+.card .c-tl { position: absolute; z-index: 1; top: 3%; left: 5%; font-family: 'Arial Black', 'Segoe UI', Arial, sans-serif; font-weight: 900;
+  font-size: calc(var(--cw) * .3); line-height: .9; text-align: center; letter-spacing: -.04em; }
+.card .c-tl::first-line { font-size: 1.32em; }
+.card .c-br, .card .c-mid { display: none; }
+.card .c-pip { position: absolute; z-index: 1; right: 6%; bottom: 2%; font-size: calc(var(--cw) * .62); line-height: 1; font-family: 'Segoe UI Symbol', 'DejaVu Sans', sans-serif; }
 .card.pic { background: #fff; }
 .card .c-img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
-.card.pic .c-tl, .card.pic .c-br { background: #fff; border-radius: 3px; padding: 1px 2px 2px; }
-.card.pic .c-tl { top: 2px; left: 2px; }
-.card.pic .c-br { bottom: 2px; right: 2px; }
+.card.pic .c-tl { top: 1.5%; left: 2%; background: #fff; border-radius: 0 0 calc(var(--cw) * .1) 0; padding: 2px 3px 3px 2px; }
+.card.pic .c-pip { right: 1.5%; bottom: 1%; background: #fff; border-radius: calc(var(--cw) * .12) 0 calc(var(--cw) * .1) 0; padding: 0 2px; font-size: calc(var(--cw) * .44); }
+.card.joker .c-tl, .card.joker .c-pip { display: none; }
 .card.mini { --cw: 34px; }
 .card.mini .c-br { display: none; }
+.card.mini .c-pip { font-size: calc(var(--cw) * .5); }
 
 /* ---------- моя рука ---------- */
 #me-line { display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); margin-top: 4px; }

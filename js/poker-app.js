@@ -45,7 +45,7 @@
     const face = 'JQKA'.includes(c.r), red = c.s === 'H' || c.s === 'D', lbl = E.RANK_LABEL[c.r] || c.r, sym = E.SUIT_SYM[c.s];
     d.className = 'card' + (red ? ' red' : '') + (face ? ' pic' : '') + (extra ? ' ' + extra : '');
     d.innerHTML = (face ? `<img class="c-img" src="img/cards/${c.r}${c.s}.png" alt="" draggable="false">` : `<span class="c-mid">${sym}</span>`)
-      + (!face || c.r === 'A' ? `<span class="c-tl">${lbl}<br>${sym}</span><span class="c-br">${lbl}<br>${sym}</span>` : '');
+      + `<span class="c-tl">${lbl}<br>${sym}</span><span class="c-br">${lbl}<br>${sym}</span><span class="c-pip">${sym}</span>`;
     if (c.id) d.dataset.cid = c.id;
     return d;
   }
@@ -896,7 +896,7 @@
     if (fresh.length && fresh.length < 80 && !document.hidden) effects(fresh, v, betRects);
     { const mp = v.seat >= 0 ? v.players[v.seat] : null; document.body.classList.toggle('bj-out', !!mp && mp.out && v.phase !== 'matchOver'); }
     App.animReady = true;
-    if (window.Poker3D) Poker3D.render(v, { deadline: App.deadline, turnMs: TURN_MS });   // 3D-стіл (якщо ввімкнено) малює той самий view
+    if (window.Poker3D) Poker3D.render(v, { deadline: App.deadline, turnMs: TURN_MS, cardHTML });   // 3D-стіл (якщо ввімкнено) малює той самий view
   }
 
   function boardHTML(v, big) {

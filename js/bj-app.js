@@ -46,7 +46,7 @@
     const face = 'JQKA'.includes(c.r), red = c.s === 'H' || c.s === 'D', lbl = E.RANK_LABEL[c.r] || c.r, sym = E.SUIT_SYM[c.s];
     d.className = 'card' + (red ? ' red' : '') + (face ? ' pic' : '') + (extra ? ' ' + extra : '');
     d.innerHTML = (face ? `<img class="c-img" src="img/cards/${c.r}${c.s}.png" alt="" draggable="false">` : `<span class="c-mid">${sym}</span>`)
-      + (!face || c.r === 'A' ? `<span class="c-tl">${lbl}<br>${sym}</span><span class="c-br">${lbl}<br>${sym}</span>` : '');
+      + `<span class="c-tl">${lbl}<br>${sym}</span><span class="c-br">${lbl}<br>${sym}</span><span class="c-pip">${sym}</span>`;
     d.dataset.cid = c.id;
     return d;
   }

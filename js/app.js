@@ -180,9 +180,8 @@
     const face = !!FACE[c.r];
     d.className = 'card' + (isRed(c.s) ? ' red' : '') + (face ? ' pic' : '') + (extra ? ' ' + extra : '');
     const r = E.RANK_SHORT[c.r], s = E.SUIT_SYM[c.s];
-    const own = !face || c.r === 'A';   // власні кутові підписи: для цифр і туза
     d.innerHTML = (face ? `<img class="c-img" src="img/cards/${c.r}${c.s}.png" alt="" draggable="false">` : `<span class="c-mid">${s}</span>`)
-      + (own ? `<span class="c-tl">${r}<br>${s}</span><span class="c-br">${r}<br>${s}</span>` : '');
+      + `<span class="c-tl">${r}<br>${s}</span><span class="c-br">${r}<br>${s}</span><span class="c-pip">${s}</span>`;   // великий індекс + велика масть (і на картинках)
     d.dataset.id = c.id;
     return d;
   }

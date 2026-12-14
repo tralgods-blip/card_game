@@ -23,7 +23,7 @@
     const cs = myCards();
     if (!cs.length) { btn.classList.add('hidden'); return; }
     // anchor — нерухомий елемент поруч (у Холдемі — табличка з моїм ім'ям: карти там літають анімацією роздачі)
-    const an = cfg.anchor && document.querySelector(cfg.anchor);
+    const an = cfg.anchor && [...document.querySelectorAll(cfg.anchor)].find(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden');
     let l = Infinity, t = Infinity, b = -Infinity;
     (an && an.offsetParent ? [an] : cs).forEach(el => { const r = el.getBoundingClientRect(); l = Math.min(l, r.left); t = Math.min(t, r.top); b = Math.max(b, r.bottom); });
     btn.classList.remove('hidden');
