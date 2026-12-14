@@ -269,23 +269,22 @@ body.is-host .client-only { display: none !important; }
   font-family: Georgia, "Times New Roman", serif;
 }
 .card.red { color: var(--red); }
-/* Колода «великий індекс» (js/cards.js): номінал і масть великими в двох кутах — видно й у віялі; посередині тонка синя рамка
- * з мастями (числові), однією мастю (туз) або картинкою (В/Д/К) */
-.card .c-tl, .card .c-br { position: absolute; z-index: 1; font-family: 'Arial Narrow', 'Roboto Condensed', 'Segoe UI', Arial, sans-serif; font-weight: 600;
-  font-size: calc(var(--cw) * .25); line-height: .92; text-align: center; letter-spacing: -.05em; }
-.card .c-tl::first-line, .card .c-br::first-line { font-size: 1.45em; }
-.card .c-tl { top: 2.5%; left: 3.5%; }
-.card .c-br { bottom: 2.5%; right: 3.5%; transform: rotate(180deg); }
-.card .c-fr { position: absolute; left: 26%; right: 26%; top: 19%; bottom: 19%; border: 1px solid #4a64b0; border-radius: 1px; overflow: hidden; }
-.card .c-fr i { position: absolute; transform: translate(-50%, -50%); font-style: normal; line-height: 1; font-size: calc(var(--cw) * .15); font-family: 'Segoe UI Symbol', 'DejaVu Sans', sans-serif; }
-.card .c-fr i.dn { transform: translate(-50%, -50%) rotate(180deg); }
-.card .c-fr i.ace { font-size: calc(var(--cw) * .2); }
-.card .c-fr img { position: absolute; left: 50%; top: 50%; width: 165%; height: 148%; transform: translate(-50%, -50%); object-fit: cover; pointer-events: none; }
+/* Колода (js/cards.js): числові — номінал і під ним масть ліворуч угорі + велика масть посередині;
+ * В/Д/К/Т — картинка на всю карту, поверх ті самі позначки на білих плашках */
+.card .c-tl { position: absolute; z-index: 1; top: 3%; left: 5%; font-family: 'Arial Black', 'Segoe UI', Arial, sans-serif; font-weight: 900;
+  font-size: calc(var(--cw) * .3); line-height: .9; text-align: center; letter-spacing: -.04em; }
+.card .c-tl::first-line { font-size: 1.32em; }
+.card .c-br { display: none; }
+.card .c-mid { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); font-size: calc(var(--cw) * .7); line-height: 1; font-family: 'Segoe UI Symbol', 'DejaVu Sans', sans-serif; }
+.card .c-pip { position: absolute; z-index: 1; right: 1.5%; bottom: 1%; line-height: 1; font-family: 'Segoe UI Symbol', 'DejaVu Sans', sans-serif;
+  background: #fff; border-radius: calc(var(--cw) * .12) 0 calc(var(--cw) * .1) 0; padding: 0 2px; font-size: calc(var(--cw) * .44); }
+.card.pic { background: #fff; }
 .card .c-img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
-.card.pic { background: #fdfcf8; }
+.card.pic .c-tl { top: 1.5%; left: 2%; background: #fff; border-radius: 0 0 calc(var(--cw) * .1) 0; padding: 2px 3px 3px 2px; }
+.card.joker .c-tl, .card.joker .c-pip, .card.joker .c-mid { display: none; }
 .card.mini { --cw: 34px; }
-.card.mini .c-br, .card.mini .c-fr { display: none; }
-.card.mini .c-tl { font-size: calc(var(--cw) * .3); }
+.card.mini .c-mid { font-size: calc(var(--cw) * .5); top: 62%; left: 60%; }
+.card.mini .c-pip { font-size: calc(var(--cw) * .38); }
 
 /* ---------- моя рука ---------- */
 #me-line { display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); margin-top: 4px; }

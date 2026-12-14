@@ -11,8 +11,6 @@
 #pk-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; width: min(90%, 520px); }
 #pk-board-cards { --cw: clamp(62px, 5.8vw, 78px); display: flex; gap: 6px; justify-content: center; perspective: 700px; }
 .pk-slot { width: var(--cw); height: calc(var(--cw) * 1.42); border-radius: calc(var(--cw) * .12); border: 2px dashed rgba(255, 255, 255, .14); }
-#pk-board-cards .card.best, .pk-hole .card.best { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(242, 193, 78, .85); transform: translateY(-4px); }
-#pk-board-cards .card.dim, .pk-hole .card.dim { filter: brightness(.55) saturate(.7); }
 #pk-pot { min-height: 30px; display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .pk-pot-t { font-size: 15px; padding: 3px 12px; border-radius: 14px; background: rgba(0, 0, 0, .45); border: 1px solid rgba(242, 193, 78, .5); }
 .pk-pot-t b { color: var(--gold); }
@@ -146,8 +144,6 @@ body.is-host .bar #bar-pop [data-open="rules"] { display: block; }
   backdrop-filter: blur(3px); animation: pkZoomIn .15s ease-out; }
 #pk-zoom.hidden { display: none; }
 #pk-zoom .card { flex: none; animation: none !important; transform: none !important; }
-#pk-zoom .card.dim { filter: brightness(.55) saturate(.7); }
-#pk-zoom .card.best { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(242, 193, 78, .85); }
 #pk-zoom .card.pk-rest { opacity: .55; outline: 2px dashed rgba(242, 193, 78, .7); outline-offset: 2px; }
 @keyframes pkZoomIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
 @media (hover: hover) and (pointer: fine) { #pk-board-cards .card { cursor: zoom-in; } }
@@ -155,11 +151,11 @@ body.is-host .bar #bar-pop [data-open="rules"] { display: block; }
 /* ---------- 3D-стіл (js/poker3d.js): полотно поверх арени, плаский стіл ховається, але тримає розміри ---------- */
 /* перехід: pk3d — 3D увімкнено (плаский стіл тане), pk3d-show — полотно проявилось, pk3d-done — плаский сховано повністю;
  * pk3d-out — 3D гасне назад у 2D */
-#pk3d, #pk3d-ui { display: none; opacity: 0; transition: opacity .35s ease; }
+#pk3d, #pk3d-ui { display: none; opacity: 0; transition: opacity .85s ease; }
 body.pk3d #pk3d, body.pk3d-out #pk3d { display: block; position: absolute; left: 0; top: 0; z-index: 1; }
 body.pk3d #pk3d-ui, body.pk3d-out #pk3d-ui { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 body.pk3d-show #pk3d, body.pk3d-show #pk3d-ui { opacity: 1; }
-#pk-table { transition: opacity .35s ease; }
+#pk-table { transition: opacity .85s ease; }
 body.pk3d #pk-table { opacity: 0; pointer-events: none; }
 body.pk3d .say, body.pk3d .chip-fly { visibility: hidden !important; }
 body.pk3d-done #pk-table, body.pk3d-done #pk-table * { visibility: hidden !important; }   /* анімації пласкаго столу не просвічують */
