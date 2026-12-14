@@ -9,7 +9,7 @@
   background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, .07), transparent 60%), rgba(0, 0, 0, .12);
   box-shadow: 0 0 0 10px #5a3519, 0 0 0 12px #2c170a, 0 0 0 13px rgba(242, 193, 78, .35), 0 14px 40px rgba(0, 0, 0, .55), inset 0 0 50px rgba(0, 0, 0, .45); }
 #pk-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; width: min(90%, 520px); }
-#pk-board-cards { --cw: 62px; display: flex; gap: 6px; justify-content: center; perspective: 700px; }
+#pk-board-cards { --cw: clamp(62px, 5.8vw, 78px); display: flex; gap: 6px; justify-content: center; perspective: 700px; }
 .pk-slot { width: var(--cw); height: calc(var(--cw) * 1.42); border-radius: calc(var(--cw) * .12); border: 2px dashed rgba(255, 255, 255, .14); }
 #pk-board-cards .card.best, .pk-hole .card.best { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(242, 193, 78, .85); transform: translateY(-4px); }
 #pk-board-cards .card.dim, .pk-hole .card.dim { filter: brightness(.55) saturate(.7); }
@@ -102,7 +102,7 @@ body.is-host .bar #bar-pop [data-open="rules"] { display: block; }
 @media (max-width: 899px) { .bar .bar-x { display: none !important; } .bar-more-wrap { display: inline-block; } }
 @media (max-width: 600px) {
   #pk-arena { padding: 2px 2px 0; }
-  #pk-board-cards { --cw: 40px; gap: 4px; }
+  #pk-board-cards { --cw: 46px; gap: 4px; }
   #pk-center { gap: 4px; width: 96%; }
   .pk-pot-t { font-size: 13px; padding: 2px 9px; }
   body.pk #status { font-size: 13.5px; }
@@ -139,3 +139,15 @@ body.is-host .bar #bar-pop [data-open="rules"] { display: block; }
 .pk-pre-t { color: var(--muted); font-size: 13px; margin-right: 2px; }
 .pk-pre .btn.small { opacity: .8; }
 .pk-pre .btn.small.on { opacity: 1; background: rgba(242, 193, 78, .25); border-color: var(--gold); color: #fff; box-shadow: 0 0 10px rgba(242, 193, 78, .5); }
+
+/* наведення на спільні карти — вікно з більшими копіями (лише там, де є миша) */
+#pk-zoom { position: fixed; z-index: 60; pointer-events: none; display: flex; gap: 10px; padding: 12px 14px 16px; border-radius: 14px;
+  --cw: clamp(96px, 10vw, 140px); background: rgba(8, 26, 18, .9); border: 1px solid rgba(242, 193, 78, .45); box-shadow: 0 14px 40px rgba(0, 0, 0, .6);
+  backdrop-filter: blur(3px); animation: pkZoomIn .15s ease-out; }
+#pk-zoom.hidden { display: none; }
+#pk-zoom .card { flex: none; animation: none !important; transform: none !important; }
+#pk-zoom .card.dim { filter: brightness(.55) saturate(.7); }
+#pk-zoom .card.best { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(242, 193, 78, .85); }
+#pk-zoom .card.pk-rest { opacity: .55; outline: 2px dashed rgba(242, 193, 78, .7); outline-offset: 2px; }
+@keyframes pkZoomIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+@media (hover: hover) and (pointer: fine) { #pk-board-cards .card { cursor: zoom-in; } }

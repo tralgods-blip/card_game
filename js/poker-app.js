@@ -832,6 +832,7 @@
         : r ? cardHTML(r, 'pk-rest', `--k:${k - v.board.length}`) : '<div class="pk-slot"></div>';
     }).join('');
     bc.classList.toggle('has-rest', rest.length > 0);
+    if (App.zoomOn) boardZoom(true);
     // банк
     const potNow = v.phase === 'handOver' ? 0 : v.pot - v.players.reduce((s, p) => s + p.bet, 0);
     const side = v.pots && v.pots.length > 1 ? `<span class="pk-side">${v.pots.map((x, k) => k ? 'побічний ' + fmt(x) : 'основний ' + fmt(x)).join(' · ')}</span>` : '';
@@ -1009,6 +1010,22 @@
     }
     if (!a) { toast('Вибір наперед уже не підходить — вирішіть самі', 3500); return; }
     setTimeout(() => { const w = App.view; if (w && w.hand + ':' + w.turnNo === tk && w.can && w.can.fold) act(a); }, 350);
+  }
+  // ---------- збільшені спільні карти при наведенні ----------
+  function boardZoom(on) {
+    let z = $('#pk-zoom');
+    const cards = on ? [...document.querySelectorAll('#pk-board-cards .card')] : [];
+    App.zoomOn = on;
+    if (!cards.length) { if (z) z.classList.add('hidden'); return; }
+    if (!z) { z = document.createElement('div'); z.id = 'pk-zoom'; document.body.append(z); }
+    z.innerHTML = '';
+    cards.forEach(c => { const k = c.cloneNode(true); k.removeAttribute('style'); k.classList.remove('deal', 'flip', 'fly'); z.append(k); });
+    z.classList.remove('hidden');
+    // над столом по центру спільних карт; не вміщається — під ними
+    const r = $('#pk-board-cards').getBoundingClientRect(), w = z.offsetWidth, h = z.offsetHeight;
+    const left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    const top = r.top - h - 12 >= 50 ? r.top - h - 12 : Math.min(innerHeight - h - 8, r.bottom + 12);
+    z.style.left = left + 'px'; z.style.top = top + 'px';
   }
   function setRaise(to) {
     const v = App.view, can = v && v.can;
@@ -1382,6 +1399,12 @@
       const pr = e.target.closest('[data-preset]'); if (pr && App.view) { const f = +pr.dataset.preset; setRaise(f ? presetTo(App.view, f) : App.view.can.minTo); return; }
       const st = e.target.closest('[data-step]'); if (st && App.view) { const bb = App.view.blinds.bb; setRaise(App.raiseTo + (+st.dataset.step) * bb); }
     };
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      const bcards = $('#pk-board-cards');
+      bcards.addEventListener('mouseover', e => { if (e.target.closest('.card') && !App.zoomOn) boardZoom(true); });
+      bcards.addEventListener('mouseleave', () => boardZoom(false));
+      bcards.addEventListener('mouseout', e => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('#pk-board-cards .card')) boardZoom(false); });
+    }
     $('#pk-ctl').addEventListener('input', e => { if (e.target.id === 'pk-range') setRaise(+e.target.value); });
     let rz = 0;
     addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (App.view) renderGame(App.view); }); });

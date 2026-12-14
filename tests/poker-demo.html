@@ -43,6 +43,7 @@ f.onload = () => {
   }
   if (q.has('acts')) for (let k = 0; k < +q.get('acts') && !(g.phase === 'play' && g.turn === 0); k++) one();
   if (q.has('count')) setTimeout(() => { const d = w.document, cb = d.getElementById('cover-btn'), pl = d.querySelector('.pk-seat.me .sp-plate'); document.title = 'cov=' + (cb && cb.style.left + ',' + cb.style.top + ' ' + cb.className) + ' plate=' + (pl && JSON.stringify(pl.getBoundingClientRect())) + ' rest=' + d.querySelectorAll('#pk-board-cards .pk-rest').length + ' board=' + d.querySelectorAll('#pk-board-cards .card:not(.pk-rest)').length + ' pre=' + [...d.querySelectorAll('[data-pre]')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join('|') + ' log=' + (D.H.game.log || D.H.game.feed || []).slice(-4).map(e => (e.seat === 0 ? 'Я:' : e.seat + ':') + e.kind).join(' ') + ' turn=' + D.H.game.turn + ' street=' + D.H.game.street; }, +q.get('count') || 1500);
+  if (q.has('zoom')) setTimeout(() => { const c = w.document.querySelector('#pk-board-cards .card'); if (c) c.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true })); }, 2500);   // навести на спільні карти
   if (q.has('pre')) {   // я вже походив (колл), чекаю інших — видно рядок «Наперед»; ?pre=callany — одразу вибрати
     for (let k = 0; k < 50 && !(g.phase === 'play' && g.turn === 0); k++) one();
     if (g.phase === 'play' && g.turn === 0) { const c = E.canFor(g, 0); E.act(g, 0, { type: c.check ? 'check' : 'call' }); }
