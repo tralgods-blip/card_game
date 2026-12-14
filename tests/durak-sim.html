@@ -33,6 +33,7 @@ for (let m = 0; m < N; m++) {
       const b = st.bout;
       if (!b) throw new Error('нема відбою');
       if (b.table.length > b.limit) throw new Error('забагато на столі');
+      { const unb = b.table.filter(x => !x.d).length; if (unb > st.players[b.def].hand.length) throw new Error(`невідбитих ${unb} > карт у руці ${st.players[b.def].hand.length}${b.taking ? ' (бере)' : ''}`); }
       if (st.players[b.def].out && b.table.some(x => !x.d)) throw new Error('відбивається той, хто вийшов');
       if (st.teams && !b.table.length && b.def % 2 === b.att % 2 && b.def !== b.att) throw new Error('хід під напарника');
       R.maxBouts = Math.max(R.maxBouts, st.boutNo); if (st.boutNo === 399 && !st.__s) { st.__s = 1; R.stuck = (R.stuck || 0) + 1; R.stuckCfg = (R.stuckCfg || '') + ` n${n}/${opts.deck}x${opts.decks}${opts.mode[0]}${opts.teams ? 'T' : ''} [${st.players.map(p => p.out ? '-' : p.hand.length).join(',')}] ${st.log.slice(-4).join(' / ')} ||`; }

@@ -144,8 +144,7 @@
   // скільки ще можна підкинути (0 — не можна)
   function room(st) {
     const b = st.bout;
-    // бере — підкидають до ліміту відбою (6, у першому — 5); відбивається — ще й не більше, ніж карт у нього в руці
-    if (b.taking) return Math.max(0, b.limit - b.table.length);
+    // ліміт відбою (6, у першому — 5), і невідбитих карт не більше, ніж карт у руці того, хто відбивається — і коли бере теж
     return Math.max(0, Math.min(b.limit - b.table.length, st.players[b.def].hand.length - unbeaten(b)));
   }
   function throwIds(st, i) {
