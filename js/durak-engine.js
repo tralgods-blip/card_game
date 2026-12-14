@@ -105,7 +105,7 @@
     st.talon = deck;
     st.trumpCard = deck.length ? deck[deck.length - 1] : st.players[live[live.length - 1]].hand[HAND - 1];
     st.trump = st.trumpCard.s;
-    st.discard = 0; st.boutNo = 0; st.firstBout = true; st.outSeq = 0; st.lastOut = null;
+    st.discard = 0; st.boutNo = 0; st.firstBout = true; st.shownIds = []; st.outSeq = 0; st.lastOut = null;
     st.partyRes = null;
     st.phase = 'play';
     // хто ходить: під дурня; перша партія / нічия — найменший козир
@@ -172,7 +172,8 @@
     const r = b.table[0].a.r, n = b.table.length + (show ? 0 : 1);
     if (n > b.limit || n > st.players[nd].hand.length) return [];
     if (show && b.shown) return [];
-    return st.players[i].hand.filter(c => c.r === r && (!show || c.s === st.trump)).map(c => c.id);
+    // показаний козир удруге показати не можна — до кінця партії його можна лише класти
+    return st.players[i].hand.filter(c => c.r === r && (!show || (c.s === st.trump && !(st.shownIds || []).includes(c.id)))).map(c => c.id);
   }
   function beatMap(st, i) {
     const b = st.bout, m = {};
@@ -254,12 +255,13 @@
       if (b.def !== seat) return 'Перевести може лише той, хто відбивається';
       if (!transferIds(st, seat, show).includes(id)) {
         if (show && b.shown) return 'Козир уже показували в цьому відбої — тепер карту треба класти';
+        if (show && (st.shownIds || []).includes(id)) return 'Цей козир уже показували — тепер його треба класти';
         const nd = transferTarget(st);
         if (nd < 0) return 'Перевести вже не можна';
         return `Не вийде: у ${st.players[nd].name} не вистачить карт або на столі вже забагато`;
       }
       const nd = transferTarget(st), c = st.players[seat].hand.find(x => x.id === id);
-      if (show) b.shown = true;
+      if (show) { b.shown = true; (st.shownIds = st.shownIds || []).push(id); }
       else { take(st, seat, id); b.table.push({ a: c, d: null, by: seat }); }
       b.def = nd;
       b.passed = [];

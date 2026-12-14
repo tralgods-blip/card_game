@@ -908,7 +908,9 @@
     const handEl = $('#hand');
     const usable = c => !!can && (can.open || can.throwIds.includes(c.id) || !!can.beat[c.id] || can.transferIds.includes(c.id) || can.showIds.includes(c.id));
     const sorted = sortHand(v.hand, v.trump);
-    handEl.className = can && sorted.some(usable) ? 'active' : '';
+    // нічим ходити, а на столі йде відбій (бере чи відбивається) — уся рука темна: підкинути нічого
+    const idle = !!b && b.table.length > 0 && v.phase === 'play' && me >= 0 && b.def !== me && !sorted.some(usable);
+    handEl.className = can && sorted.some(usable) ? 'active' : idle ? 'idle' : '';
     handEl.innerHTML = '';
     sorted.forEach(c => {
       const ok = usable(c);

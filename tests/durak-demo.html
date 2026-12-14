@@ -48,6 +48,18 @@ f.onload = () => {
   }
   D.H.partyTimer = 1;
   D.hostChanged();
+  if (q.has('idle')) {   // хтось інший бере, а мені нема що підкинути — рука має бути темна
+    for (let s = 0; s < 6000 && g.phase !== 'matchOver'; s++) {
+      if (g.phase === 'partyOver') { E.proceed(g); continue; }
+      const b = g.bout;
+      const cv = E.view(g, 0).can;
+      if (b && b.def !== 0 && b.taking && b.table.length && (!cv || !cv.throwIds.length) && g.players[0].hand.length > 2) { clearTimeout(D.H.botTimer); clearTimeout(D.H.stepTimer); w.__idle = s; break; }
+      stepBot();
+    }
+    D.hostChanged();
+    const freeze = () => { clearTimeout(D.H.botTimer); clearTimeout(D.H.stepTimer); D.H.stepTimer = null; };
+    freeze(); document.title = ('IDLE hand=' + w.document.getElementById('hand').className + ' found=' + w.__idle);
+  }
   if (q.has('take')) setTimeout(() => { D.App.animReady = true; D.act({ type: 'take' }); }, 1000);
   if (q.has('sel')) setTimeout(() => { const el = [...w.document.querySelectorAll('#hand .card.ok')][+q.get('sel') || 0]; if (el) el.click(); }, 300);
   if (q.has('fin')) { const fin = () => w.document.getAnimations().forEach(a => { try { a.finish(); } catch (x) { } }); setTimeout(fin, +q.get('fin')); setTimeout(fin, +q.get('fin') + 60); }
