@@ -1565,7 +1565,7 @@
     $('#actions').classList.toggle('hidden', spect);
     if (spect) $('#me-line').innerHTML = '<span class="spect">👁 Ви дивитесь гру. Після роздачі зайдете замість бота (якщо він є), інакше — з наступної гри.</span>';
     else $('#me-line').innerHTML = `<b class="me-nick">${esc(meP.name)}</b><span>${v.hand.length} ${E.cardsWord(v.hand.length)}</span>`
-      + `<span>у руці: ${E.handPoints(v.hand, v.fx)} оч.</span><span>всього: ${meP.total}</span>`
+      + `<span class="hand-pts">у руці: ${E.handPoints(v.hand, v.fx)} оч.</span><span>всього: ${meP.total}</span>`
       + (meP.skip ? '<span class="badge skip">пропускаєте хід</span>' : '');
 
     // рука

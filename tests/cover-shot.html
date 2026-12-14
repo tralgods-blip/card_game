@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style></head><body>
+<iframe id="f"></iframe><script>
+/* обгортка над демо: через ?after мс клікнути кнопку 🙈 (або карту для ?tap) */
+const q = new URLSearchParams(location.search), f = document.getElementById('f');
+sessionStorage.removeItem('cards.covered');
+f.src = q.get('src');
+const poll = setInterval(() => {
+  const inner = f.contentWindow && f.contentWindow.document.querySelector('iframe');
+  const w = inner ? inner.contentWindow : null;
+  if (!w || !w.Cover || !w.document.getElementById('cover-btn')) return;
+  clearInterval(poll);
+  setTimeout(() => {
+    if (q.has('tap')) { const c = w.document.querySelector('.pk-seat.me .pk-hole .card'); c && c.click(); }
+    else w.document.getElementById('cover-btn').click();
+    if (q.has('reopen')) setTimeout(() => { const n0 = w.document.querySelectorAll('#hand .card').length, c = w.document.querySelector('#hand .card.ok') || w.document.querySelector('#hand .card'); c && c.click(); setTimeout(() => { document.title = 'reopen covered=' + w.Cover.on + ' cards ' + n0 + '->' + w.document.querySelectorAll('#hand .card').length; }, 800); }, 300);
+    else setTimeout(() => { const r = w.document.querySelector('.pk-seat.me .pk-hole .card, #hand .card').getBoundingClientRect(), b = w.document.getElementById('cover-btn').getBoundingClientRect(); const an = w.document.querySelector('.pk-seat.me .pk-hole .card, #hand .card').getAnimations().length; document.title = 'covered=' + w.Cover.on + ' card=' + Math.round(r.left) + ',' + Math.round(r.top) + ' btn=' + Math.round(b.left) + ',' + Math.round(b.top) + ' anims=' + an; }, 1000);
+  }, +(q.get('after') || 1500));
+}, 100);
+</script></body></html>

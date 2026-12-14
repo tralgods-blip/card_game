@@ -858,3 +858,17 @@ body.in-game.liar-out #game > .bar, body.in-game.bj-out #game > .bar { position:
 @keyframes chatTeamPulse { 50% { box-shadow: 0 0 0 2px var(--tc), 0 0 2px var(--tc); } }
 .l-wait { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: rgba(242, 193, 78, .1); border: 1px dashed rgba(242, 193, 78, .45); font-size: 14px; }
 .l-wait.hidden { display: none; }
+
+/* ===== «Сховати карти» (js/cover.js): мої карти — сорочкою догори ===== */
+#cover-btn { position: fixed; z-index: 30; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 17px; line-height: 1;
+  background: rgba(10, 32, 22, .75); border: 1px solid rgba(242, 193, 78, .5); box-shadow: 0 3px 10px rgba(0, 0, 0, .45); cursor: pointer; }
+#cover-btn.hidden { display: none; }
+#cover-btn:hover { border-color: var(--gold); }
+#cover-btn.on { background: rgba(242, 193, 78, .25); border-color: var(--gold); box-shadow: 0 0 12px rgba(242, 193, 78, .6); }
+body.hand-covered #hand .card, body.hand-covered .pk-seat.me .pk-hole .card { filter: none !important; cursor: pointer !important; }
+body.hand-covered #hand .card::after, body.hand-covered .pk-seat.me .pk-hole .card::after {
+  content: '' !important; position: absolute !important; inset: -1px !important; left: -1px !important; top: -1px !important; bottom: -1px !important;
+  width: auto !important; height: auto !important; z-index: 20 !important; border-radius: inherit !important; box-shadow: none !important;
+  background: var(--back) !important; border: 2px solid #fff; animation: none !important; transform: none !important; opacity: 1 !important; }
+body.hand-covered #hand .card.ok, body.hand-covered #hand .card.sel { box-shadow: 0 1px 3px rgba(0, 0, 0, .4) !important; }
+body.hand-covered #hand .card { transform: none !important; }
