@@ -1,0 +1,9 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style></head><body>
+<iframe id="f"></iframe>
+<script>
+// показати тост поверх демо гри: ?page=demo.html&n=6 …
+const q = new URLSearchParams(location.search), page = q.get('page') || 'demo.html';
+q.delete('page');
+const f = document.getElementById('f'); f.src = page + '?' + q.toString();
+setInterval(() => { let d = f.contentDocument; const inner = d.querySelector('iframe'); if (inner) d = inner.contentDocument; const t = d.getElementById('toast'); if (t) { t.textContent = 'Богдан відключився — поки його нема, за нього ходить бот'; t.classList.remove('hidden'); } }, 500);
+</script></body></html>
