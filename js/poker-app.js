@@ -388,7 +388,9 @@
     hostChanged();
   }
 
-  function hostSave() { RoomTime.touch('holdem', App.code, !!H.game); try { const st = hostState(); localStorage.setItem(LS_HOST, JSON.stringify(st)); RoomSync.push('holdem', App.code, 'host', st); } catch (e) { /* */ } }
+  function hostSave() {
+    if (App.role !== 'host' || H.moving) return;   // хост уже передається (чи ми не хост) — не записувати себе хостом знову
+    RoomTime.touch('holdem', App.code, !!H.game); try { const st = hostState(); localStorage.setItem(LS_HOST, JSON.stringify(st)); RoomSync.push('holdem', App.code, 'host', st); } catch (e) { /* */ } }
   function lobbyPayload() {
     const pk = H.parked && H.parked.game;
     return { code: App.code, opts: H.opts, wait: H.specs.map(x => x.name), seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })),
@@ -822,10 +824,14 @@
     if (show) winners.forEach(i => (win.hands[i] ? win.hands[i].best : []).forEach(id => bestIds.add(id)));
     // спільні карти
     const bc = $('#pk-board-cards');
+    // усі скинули — показуємо й ті карти, що так і не лягли на стіл (напівпрозорі, з позначкою)
+    const rest = v.phase === 'handOver' && v.rest && v.rest.length ? v.rest : [];
     bc.innerHTML = Array.from({ length: 5 }, (_, k) => {
-      const c = v.board[k];
-      return c ? cardHTML(c, (show ? (bestIds.has(c.id) ? 'best' : 'dim') : '')) : '<div class="pk-slot"></div>';
+      const c = v.board[k], r = !c && rest[k - v.board.length];
+      return c ? cardHTML(c, (show ? (bestIds.has(c.id) ? 'best' : 'dim') : ''))
+        : r ? cardHTML(r, 'pk-rest', `--k:${k - v.board.length}`) : '<div class="pk-slot"></div>';
     }).join('');
+    bc.classList.toggle('has-rest', rest.length > 0);
     // банк
     const potNow = v.phase === 'handOver' ? 0 : v.pot - v.players.reduce((s, p) => s + p.bet, 0);
     const side = v.pots && v.pots.length > 1 ? `<span class="pk-side">${v.pots.map((x, k) => k ? 'побічний ' + fmt(x) : 'основний ' + fmt(x)).join(' · ')}</span>` : '';
@@ -925,6 +931,8 @@
   }
   function renderMe(v) {
     const p = v.seat >= 0 ? v.players[v.seat] : null, can = v.can || {}, box = $('#pk-ctl');
+    preCheck(v);
+    if (can.fold && App.pre) preRun(v);
     $('#me').classList.toggle('turn', !!can.fold);
     if (!p) { $('#me-line').innerHTML = '<span>👁 Ви дивитесь гру</span>'; box.innerHTML = ''; return; }
     const h = v.hint && p.inHand && !p.folded && v.phase !== 'matchOver' ? `<span class="pk-hint">У вас: <b>${esc(v.hint.name)}</b>${v.hint.extra ? ' · ' + v.hint.extra : ''}</span>` : '';
@@ -934,7 +942,11 @@
     const extra = [];
     if (can.show) extra.push('<button class="btn" data-pk="show">👁 Показати карти</button>');
     if (can.rebuy) extra.push(`<button class="btn primary" data-pk="rebuy">💵 Докупити ${fmt(v.opts.chips)}</button>`);
-    if (!can.fold) { box.innerHTML = extra.length ? `<div class="play-btns">${extra.join('')}</div>` : ''; return; }
+    if (!can.fold) {
+      const pre = preHTML(v, p);
+      box.innerHTML = pre + (extra.length ? `<div class="play-btns">${extra.join('')}</div>` : '');
+      return;
+    }
     const key = v.hand + ':' + v.turnNo;
     if (App.raiseKey !== key) { App.raiseKey = key; App.raiseTo = can.raise ? can.minTo : 0; }
     if (can.raise) App.raiseTo = Math.max(can.minTo, Math.min(can.maxTo, App.raiseTo));
@@ -953,6 +965,50 @@
       ${can.allin && (!can.raise || can.maxTo > App.raiseTo) ? b('allin', `Ва-банк ${fmt(can.allin)}`, 'spl', 'A', true) : ''}
       ${extra.join('')}</div>`;
     void isBet;
+  }
+  // ---------- хід наперед: вибрати дію, поки ходять інші; виконається, щойно настане мій хід ----------
+  const preKey = v => v.hand + ':' + v.street;
+  const preOwe = (v, p) => Math.max(0, v.curBet - p.bet);
+  function preCheck(v) {   // скасувати вибір, якщо змінилась вулиця/роздача або ставка, під яку він робився
+    const pr = App.pre, p = v && v.seat >= 0 ? v.players[v.seat] : null;
+    if (!pr) return;
+    if (!p || v.phase === 'handOver' || v.phase === 'matchOver' || p.folded || p.allin || !p.inHand || pr.key !== preKey(v)) { App.pre = null; return; }
+    if ((pr.k === 'check' || pr.k === 'call') && preOwe(v, p) !== pr.owe) { App.pre = null; toast('Ставка змінилась — вибір наперед скасовано, вирішіть самі', 3500); }
+  }
+  function preHTML(v, p) {
+    if (v.phase !== 'play' && v.phase !== 'street') return '';
+    if (v.seat < 0 || !p.inHand || p.folded || p.allin || p.chips <= 0) return '';
+    const owe = preOwe(v, p), pr = App.pre, on = k => pr && pr.k === k ? ' on' : '';
+    const call = Math.min(owe, p.chips);
+    const opts = [['fold', 'Пас'], owe === 0 ? ['checkfold', 'Чек / Пас'] : null, owe === 0 ? ['check', 'Чек'] : ['call', `Колл ${fmt(call)}`], owe > 0 ? ['callany', 'Колл будь-яку'] : null,
+      p.chips > owe ? ['raise', owe === 0 && v.curBet === 0 ? 'Бет (мін.)' : 'Рейз (мін.)'] : null, ['allin', 'Ва-банк']].filter(Boolean);
+    return `<div class="pk-pre"><span class="pk-pre-t">Наперед:</span>${opts.map(([k, t]) => `<button class="btn small${on(k)}" data-pre="${k}">${pr && pr.k === k ? '✓ ' : ''}${t}</button>`).join('')}</div>`;
+  }
+  function preToggle(k) {
+    const v = App.view, p = v && v.seat >= 0 ? v.players[v.seat] : null;
+    if (!p) return;
+    App.pre = App.pre && App.pre.k === k ? null : { k, key: preKey(v), owe: preOwe(v, p) };
+    renderMe(v);
+  }
+  // мій хід настав — виконати вибране наперед
+  function preRun(v) {
+    const pr = App.pre, can = v.can || {};
+    if (!pr || !can.fold) return;
+    const tk = v.hand + ':' + v.turnNo;
+    if (App.preRan === tk) return;
+    App.preRan = tk; App.pre = null;
+    let a = null;
+    switch (pr.k) {
+      case 'fold': a = can.check ? { type: 'check' } : { type: 'fold' }; break;   // пас, коли можна безкоштовно чек, — чек
+      case 'checkfold': a = can.check ? { type: 'check' } : { type: 'fold' }; break;
+      case 'check': a = can.check ? { type: 'check' } : null; break;
+      case 'call': a = can.check && pr.owe === 0 ? { type: 'check' } : can.call != null && can.call === Math.min(pr.owe, can.call) && can.owe === pr.owe ? { type: 'call' } : null; break;
+      case 'callany': a = can.check ? { type: 'check' } : { type: 'call' }; break;
+      case 'raise': a = can.raise ? { type: can.minTo >= can.maxTo ? 'allin' : 'raise', to: can.minTo } : null; break;
+      case 'allin': a = can.allin ? { type: 'allin' } : can.call != null ? { type: 'call' } : can.check ? { type: 'check' } : null; break;
+    }
+    if (!a) { toast('Вибір наперед уже не підходить — вирішіть самі', 3500); return; }
+    setTimeout(() => { const w = App.view; if (w && w.hand + ':' + w.turnNo === tk && w.can && w.can.fold) act(a); }, 350);
   }
   function setRaise(to) {
     const v = App.view, can = v && v.can;
@@ -979,6 +1035,7 @@
       case 'collect': return `Банк: ${fmt(e.pot)}`;
       case 'street': return `<b>${E.STREETS[e.street][0].toUpperCase() + E.STREETS[e.street].slice(1)}</b>: ${cards(e.cards)}`;
       case 'show': return `${who} показує ${cards(e.cards)}${e.name ? ' — ' + esc(e.name) : ''}`;
+      case 'rest': return `Не викладено на стіл: ${cards(e.cards)}`;
       case 'win': return e.fold ? `🏆 ${who} забирає ${fmt(e.amount)} — усі скинули` : `🏆 ${(e.seats || [e.seat]).map(i => nameOf(v, i)).join(', ')} ${e.split ? 'ділять' : 'виграє'} ${e.side ? 'побічний банк' : 'банк'} ${fmt(e.amount)} — ${esc(e.name)}`;
       case 'timeout': return `⏱ ${who} не встиг`;
       case 'out': return `💀 ${who} вибуває — ${e.place}-е місце`;
@@ -1321,6 +1378,7 @@
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#pk-ctl').onclick = e => {
       const p = e.target.closest('[data-pk]'); if (p && !p.disabled) { pkCmd(p.dataset.pk, p); return; }
+      const pre = e.target.closest('[data-pre]'); if (pre) { preToggle(pre.dataset.pre); return; }
       const pr = e.target.closest('[data-preset]'); if (pr && App.view) { const f = +pr.dataset.preset; setRaise(f ? presetTo(App.view, f) : App.view.can.minTo); return; }
       const st = e.target.closest('[data-step]'); if (st && App.view) { const bb = App.view.blinds.bb; setRaise(App.raiseTo + (+st.dataset.step) * bb); }
     };

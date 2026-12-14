@@ -1,7 +1,8 @@
 /* «Сховати карти» — щоб сусіди не підглядали, коли граєте поруч. Свої карти перевертаються сорочкою догори:
  * кнопка 🙈 біля руки (або клік по картах, якщо в грі вони не клікабельні — Холдем); клік по закритих картах — відкриває.
  * Поки закрито, ховаються й підказки, що видають руку (очки, назва комбінації).
- * Cover.init({ cards, tap, leak }) — cards: селектор моїх карт; tap: клік по відкритих картах теж закриває; leak: що ще ховати. */
+ * Cover.init({ cards, tap, leak, anchor }) — cards: селектор моїх карт; tap: клік по відкритих картах теж закриває; leak: що ще ховати;
+ * anchor: біля чого ставити кнопку (типово — ліворуч від карт). */
 (function () {
   'use strict';
   const KEY = 'cards.covered';
@@ -21,8 +22,10 @@
     if (!btn) return;
     const cs = myCards();
     if (!cs.length) { btn.classList.add('hidden'); return; }
+    // anchor — нерухомий елемент поруч (у Холдемі — табличка з моїм ім'ям: карти там літають анімацією роздачі)
+    const an = cfg.anchor && document.querySelector(cfg.anchor);
     let l = Infinity, t = Infinity, b = -Infinity;
-    cs.forEach(el => { const r = el.getBoundingClientRect(); l = Math.min(l, r.left); t = Math.min(t, r.top); b = Math.max(b, r.bottom); });
+    (an && an.offsetParent ? [an] : cs).forEach(el => { const r = el.getBoundingClientRect(); l = Math.min(l, r.left); t = Math.min(t, r.top); b = Math.max(b, r.bottom); });
     btn.classList.remove('hidden');
     const w = btn.offsetWidth || 34;
     btn.style.left = Math.max(4, l - w - 8) + 'px';

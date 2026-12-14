@@ -343,6 +343,7 @@
   }
 
   function hostSave() {
+    if (App.role !== 'host' || H.moving) return;   // хост уже передається (чи ми не хост) — не записувати себе хостом знову
     RoomTime.touch('liar', App.code, !!H.game);
     try {
       const st = hostState();

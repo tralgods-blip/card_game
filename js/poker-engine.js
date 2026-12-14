@@ -200,7 +200,7 @@
       Object.assign(p, { hole: [], bet: 0, total: 0, folded: false, allin: false, acted: false, shown: false, net: 0, inHand: canPlay(g, i) });
       if (p.inHand) p.stats.hands++;
     });
-    g.board = []; g.burned = 0; g.win = null; g.runout = false; g.street = 0;
+    g.board = []; g.rest = []; g.burned = 0; g.win = null; g.runout = false; g.street = 0;
     newDeck(g);
     g.button = g.button < 0 ? ready[Math.floor(Math.random() * ready.length)] : nextFrom(g, g.button, j => canPlay(g, j));
     const heads = ready.length === 2;
@@ -393,6 +393,13 @@
     g.players.forEach(q => { q.net -= q.total; });
     g.win = { showdown: false, pots: [{ amount, winners: [w], shares: [amount] }], hands: {} };
     log(g, { kind: 'win', seat: w, amount, fold: true });
+    // «що було б далі»: карти столу, які так і не виклали (як справжня роздача — перед кожною вулицею одна в скид); на результат не впливають
+    g.rest = [];
+    for (let st = g.street + 1; st <= 3 && g.deck.length; st++) {
+      g.deck.pop();
+      for (let k = 0; k < (st === 1 ? 3 : 1) && g.deck.length; k++) g.rest.push(g.deck.pop());
+    }
+    if (g.rest.length) log(g, { kind: 'rest', cards: g.rest.slice() });
     endHand(g);
   }
   function showdown(g) {

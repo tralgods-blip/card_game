@@ -55,6 +55,13 @@ for (let m = 0; m < N; m++) {
         if (g.win.showdown) { st.showdowns++; if (g.win.pots.some(p => p.winners.length > 1)) st.splits++; if (g.win.pots.length > 1) st.sides++; }
         const paid = g.win.pots.reduce((s, p) => s + p.shares.reduce((a, b) => a + b, 0), 0), pots = g.win.pots.reduce((s, p) => s + p.amount, 0);
         if (paid !== pots) throw new Error('банк поділено не повністю');
+        if (!g.win.showdown) {   // усі скинули: невикладені карти + стіл = рівно 5, без дублів з руками й столом
+          const rest = g.rest || [];
+          if (g.board.length + rest.length !== 5) throw new Error(`невикладені: стіл ${g.board.length} + ${rest.length} ≠ 5`);
+          const seen = new Set(); g.players.forEach(p => p.hole.forEach(c => seen.add(c.id))); g.board.forEach(c => seen.add(c.id));
+          rest.forEach(c => { if (seen.has(c.id)) throw new Error('невикладена карта вже є в грі'); seen.add(c.id); });
+          st.rests = (st.rests || 0) + 1;
+        } else if (g.rest && g.rest.length) throw new Error('невикладені при вскритті');
         if (mode === 'cash' && Math.random() < 0.002 && g.players.length < 10) { E.addPlayer(g, 'J' + g.players.length, true); g.extra += g.opts.chips; st.joins++; }
         E.proceed(g);
         if (g.hand !== wasHand) { st.hands++; wasHand = g.hand; }

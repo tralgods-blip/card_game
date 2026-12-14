@@ -125,3 +125,17 @@ body.is-host .bar #bar-pop [data-open="rules"] { display: block; }
   #pk-ctl .play-btns .btn kbd { display: none; }
   .pk-hint { display: block; font-size: 12.5px; }
 }
+
+/* усі скинули — карти, що так і не лягли на стіл */
+#pk-board-cards { position: relative; }
+#pk-board-cards .card.pk-rest { opacity: .55; filter: saturate(.6); outline: 2px dashed rgba(242, 193, 78, .7); outline-offset: 2px;
+  animation: pkRestIn .45s ease-out both; animation-delay: calc(var(--k, 0) * 140ms + 250ms); }
+#pk-board-cards.has-rest::after { content: 'не викладено на стіл'; position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); white-space: nowrap;
+  font: 600 11px system-ui, sans-serif; color: rgba(242, 193, 78, .85); letter-spacing: .3px; }
+@keyframes pkRestIn { from { opacity: 0; transform: rotateY(90deg) translateY(-6px); } to { opacity: .55; transform: none; } }
+
+/* хід наперед */
+.pk-pre { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 4px 0; }
+.pk-pre-t { color: var(--muted); font-size: 13px; margin-right: 2px; }
+.pk-pre .btn.small { opacity: .8; }
+.pk-pre .btn.small.on { opacity: 1; background: rgba(242, 193, 78, .25); border-color: var(--gold); color: #fff; box-shadow: 0 0 10px rgba(242, 193, 78, .5); }

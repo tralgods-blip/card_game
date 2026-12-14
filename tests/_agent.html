@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style></head><body>
+<iframe id="f"></iframe><script>
+/* «Пристрій» для tests/rooms-e2e.html: окремий origin = окремий localStorage. Батьківська сторінка шле {id, code|cmd}, тут виконується над грою. */
+const f = document.getElementById('f'), q = new URLSearchParams(location.search), page = q.get('page');
+localStorage.setItem('cards.testApi', 'http://127.0.0.1:8766');
+let loaded = null;
+const load = src => new Promise(r => { f.onload = () => r(); if (src) f.src = src; else f.contentWindow.location.reload(); });
+addEventListener('message', async e => {
+  const m = e.data || {}; if (!m.id) return;
+  let res, err = null;
+  try {
+    if (m.cmd === 'open') { await load('../' + page + (m.qs || '')); res = true; }
+    else if (m.cmd === 'reload') { await load(null); res = true; }
+    else if (m.cmd === 'reset') { Object.keys(localStorage).filter(k => !/^cards\.testApi$/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); res = true; }
+    else { const w = f.contentWindow; res = await (new Function('w', 'D', 'args', 'return (async () => {' + m.code + '})()'))(w, w[m.dbg], m.args); }
+  } catch (x) { err = String(x && x.message || x); }
+  parent.postMessage({ id: m.id, res, err }, '*');
+});
+parent.postMessage({ ready: true, who: location.host }, '*');
+</script></body></html>

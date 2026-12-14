@@ -399,7 +399,9 @@
     hostChanged();
   }
 
-  function hostSave() { RoomTime.touch('bj', App.code, !!H.game); try { const st = hostState(); localStorage.setItem(LS_HOST, JSON.stringify(st)); RoomSync.push('bj', App.code, 'host', st); } catch (e) { /* */ } }
+  function hostSave() {
+    if (App.role !== 'host' || H.moving) return;   // хост уже передається (чи ми не хост) — не записувати себе хостом знову
+    RoomTime.touch('bj', App.code, !!H.game); try { const st = hostState(); localStorage.setItem(LS_HOST, JSON.stringify(st)); RoomSync.push('bj', App.code, 'host', st); } catch (e) { /* */ } }
   function lobbyPayload() {
     const pk = H.parked && H.parked.game;
     return { code: App.code, opts: H.opts, wait: H.specs.map(x => x.name), seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })),

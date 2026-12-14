@@ -8,9 +8,9 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=97">
-<link rel="stylesheet" href="css/bj.css?v=97">
-<link rel="stylesheet" href="css/poker.css?v=97">
+<link rel="stylesheet" href="css/style.css?v=98">
+<link rel="stylesheet" href="css/bj.css?v=98">
+<link rel="stylesheet" href="css/poker.css?v=98">
 </head>
 <body class="bj pk">
 
@@ -189,6 +189,8 @@
   <h3>Час і кімната</h3>
   <ul>
     <li>На хід — <b>15 секунд</b>. Не встиг — <b>чек</b>, якщо можна, інакше <b>пас</b>. Відключився — за вас грає бот, поки не повернетесь.</li>
+    <li><b>Хід наперед</b>: поки ходять інші, можна вибрати дію заздалегідь (Пас, Чек / Пас, Чек, Колл, Колл будь-яку, Рейз мін., Ва-банк) — вона виконається сама, щойно дійде до вас. «Чек» і «Колл» скасовуються, якщо хтось змінить ставку; повторний клік — скасувати вибір.</li>
+    <li>Якщо всі скинули й роздачу виграно без вскриття, на столі показуються карти, які так і не виклали (напівпрозорі) — просто щоб побачити, «що було б».</li>
     <li>Хост додає ботів у лобі; кнопка <b>«Гравці»</b> — кікнути, пауза, передати хост. У кеш-грі можна сісти за стіл і посеред гри
         (з наступної роздачі), у турнірі — лише дивитися.</li>
     <li>Під вашими картами — підказка, яка зараз у вас комбінація. «Рахунок» — статистика: виграні роздачі, найбільший банк, найкраща рука.</li>
@@ -196,20 +198,20 @@
   </ul>
 </template>
 
-<script src="js/account.js?v=97"></script>
-<script src="js/roomtime.js?v=97"></script>
-<script src="js/roomsync.js?v=97"></script>
-<script src="js/chat.js?v=97"></script>
-<script src="js/cover.js?v=97"></script>
-<script>Cover.init({ cards: '.pk-seat.me .pk-hole .card', tap: true, leak: '.pk-hint, .pk-seat.me .pk-hand' });</script>
+<script src="js/account.js?v=98"></script>
+<script src="js/roomtime.js?v=98"></script>
+<script src="js/roomsync.js?v=98"></script>
+<script src="js/chat.js?v=98"></script>
+<script src="js/cover.js?v=98"></script>
+<script>Cover.init({ cards: '.pk-seat.me .pk-hole .card', tap: true, leak: '.pk-hint, .pk-seat.me .pk-hand', anchor: '.pk-seat.me .sp-plate' });</script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>window.NET_PREFIX = 'holdem-cards-ua-';</script>
-<script src="js/poker-engine.js?v=97"></script>
-<script src="js/poker-bot.js?v=97"></script>
-<script src="js/look.js?v=97"></script>
-<script src="js/turn.js?v=97"></script>
-<script src="js/net.js?v=97"></script>
-<script src="js/mirror.js?v=97"></script>
-<script src="js/poker-app.js?v=97"></script>
+<script src="js/poker-engine.js?v=98"></script>
+<script src="js/poker-bot.js?v=98"></script>
+<script src="js/look.js?v=98"></script>
+<script src="js/turn.js?v=98"></script>
+<script src="js/net.js?v=98"></script>
+<script src="js/mirror.js?v=98"></script>
+<script src="js/poker-app.js?v=98"></script>
 </body>
 </html>

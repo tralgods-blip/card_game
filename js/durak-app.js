@@ -373,7 +373,9 @@
     if (Date.now() - H.deadline > 2500 && H.game.phase === 'play') { H.turnKey = null; E.timeout(H.game); hostChanged(); }
   }, 1000);
 
-  function hostSave() { RoomTime.touch('durak', App.code, !!H.game); try { const st = hostState(); localStorage.setItem(LS_HOST, JSON.stringify(st)); RoomSync.push('durak', App.code, 'host', st); } catch (e) { /* */ } }
+  function hostSave() {
+    if (App.role !== 'host' || H.moving) return;   // хост уже передається (чи ми не хост) — не записувати себе хостом знову
+    RoomTime.touch('durak', App.code, !!H.game); try { const st = hostState(); localStorage.setItem(LS_HOST, JSON.stringify(st)); RoomSync.push('durak', App.code, 'host', st); } catch (e) { /* */ } }
   function lobbyPayload() {
     const pk = H.parked && H.parked.game;
     return { code: App.code, opts: H.opts, seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })),

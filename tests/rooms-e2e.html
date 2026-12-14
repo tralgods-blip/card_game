@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Кімнати — повна перевірка (два пристрої)</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:640px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style></head>
+<body><pre id="out">старт…</pre><iframe id="a"></iframe><iframe id="b"></iframe>
+<script>
+/* Потрібні: сервер 8765 (і як 127.0.0.1, і як localhost) + tests/mock-accounts.py (8766). ?game=holdem|durak|bj|liar|bridge
+ * A (127.0.0.1) і B (localhost) — різні origin, тож у кожного своє сховище, як на двох пристроях.
+ * Шлях: створити → зайти → гра → F5 гравця → F5 хоста → передати хост → F5 нового хоста → F5 старого (має лишитись гравцем)
+ *       → обидва вийшли → у списках кімнат правильні рядки (і на сервері) → відкрити з рядків → гра та сама. */
+const CFG = { bridge: ['index.html', 'BridgeDebug'], liar: ['liar.html', 'LiarDebug'], bj: ['blackjack.html', 'BJDebug'], durak: ['durak.html', 'DurakDebug'], holdem: ['holdem.html', 'PokerDebug'] };
+const game = new URLSearchParams(location.search).get('game') || 'holdem', [page, dbg] = CFG[game];
+const SG = game === 'holdem' ? 'holdem' : game;
+const out = document.getElementById('out');
+let fails = 0;
+const log = s => { out.textContent += '\n' + s; fetch('/__e2e?' + encodeURIComponent('rooms ' + game + ': ' + s)).catch(() => {}); };
+const check = (ok, s) => { if (!ok) fails++; log((ok ? '✔ ' : '✘ ') + s); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let seq = 0; const pend = {};
+addEventListener('message', e => { const m = e.data || {}; if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } });
+const dev = (frame, host) => {
+  const d = { frame, ready: new Promise(r => { const h = e => { if (e.data && e.data.ready && e.source === frame.contentWindow) { removeEventListener('message', h); r(); } }; addEventListener('message', h); }) };
+  frame.src = `http://${host}:8765/tests/_agent.html?page=${encodeURIComponent(page)}`;
+  d.send = (msg, ms = 40000) => new Promise((res, rej) => { const id = ++seq; const t = setTimeout(() => { delete pend[id]; rej(new Error('агент мовчить: ' + (msg.cmd || msg.code.slice(0, 60)))); }, ms); pend[id] = m => { clearTimeout(t); m.err ? rej(new Error(m.err)) : res(m.res); }; frame.contentWindow.postMessage({ ...msg, id, dbg }, '*'); });
+  d.run = (code, args) => d.send({ code, args });
+  d.until = async (code, ms, what, args) => { const t0 = Date.now(); let last, lastErr; while (Date.now() - t0 < ms) { try { last = await d.run(code, args); if (last) return last; } catch (e) { lastErr = e.message; } await sleep(300); } if (lastErr) last = (last === undefined ? '' : JSON.stringify(last)) + ' err: ' + lastErr; throw new Error('таймаут: ' + what + (last !== undefined ? ' (останнє: ' + JSON.stringify(last).slice(0, 200) + ')' : '')); };
+  return d;
+};
+const server = login => fetch('http://127.0.0.1:8766/rooms', { method: 'POST', body: JSON.stringify({ login, key: 'x', game: SG }) }).then(r => r.json()).then(r => r.rooms || []);
+// стан пристрою одним рядком
+const ST = `const v = D.App.view; return { role: D.App.role, code: D.App.code, net: D.App.netState, seat: v ? v.seat : null, lobby: !!D.App.lobby,
+  game: !!(D.H && D.H.game), seats: D.H && D.H.seats ? D.H.seats.length : 0, si: D.H && D.H.seats ? D.H.seats.map(x => x.kind[0] + (x.online ? "+" : "-") + (x.conn ? (x.conn.open ? "C" : "c") : "0")).join(" ") : "", mir: D.H && D.H.mirrors ? D.H.mirrors.length : 0, sig: v ? JSON.stringify(v.hand || (v.players && v.players[v.seat] && (v.players[v.seat].hole || v.players[v.seat].hand)) || '') : '' };`;
+const resumeRows = `return [...w.document.querySelectorAll('#resume .rr-main, #resume button')].map(b => b.textContent.replace(/\\s+/g, ' ').trim()).filter(t => t && t !== '✕');`;
+const clickRow = `const b = [...w.document.querySelectorAll('#resume .rr-main, #resume button')].find(b => b.textContent.includes(args.code) && b.textContent.includes(args.word)); if (!b) return false; b.click(); return true;`;
+
+(async () => {
+  try {
+    const A = dev(document.getElementById('a'), '127.0.0.1'), B = dev(document.getElementById('b'), 'localhost'); window.__A = A; window.__B = B;
+    await Promise.all([A.ready, B.ready]);
+    await Promise.all([A.send({ cmd: 'reset' }), B.send({ cmd: 'reset' })]);
+    await Promise.all([A.send({ cmd: 'open' }), B.send({ cmd: 'open' })]);
+    const login = (d, l, p, n) => d.until(`if (!D || !w.Account) { if (Date.now() % 7 === 0) throw new Error('D=' + typeof D + ' acc=' + typeof w.Account + ' href=' + w.location.href + ' ready=' + w.document.readyState); return false; } w.Account.set('${l}', '${p}'); localStorage.setItem('bridge.name', '${n}');
+      const g = w.document.getElementById('go-bridge'); if (g && g.offsetParent) g.click(); w.document.getElementById('in-name').value = '${n}'; return true;`, 45000, 'вхід');
+    await login(A, 'rooma', '1111', 'Аня'); await login(B, 'roomb', '2222', 'Богдан');
+    await A.run(`w.document.getElementById('btn-create').click(); return true;`);
+    const code = await A.until(`return /відкрита/.test(D.App.netState) && D.App.code;`, 30000, 'кімната відкрита');
+    await B.run(`w.document.getElementById('in-code').value = args; w.document.getElementById('btn-join').click(); return true;`, code);
+    await A.until(`return D.H.seats.length === 2;`, 40000, 'Богдан підключився');
+    await A.run(`D.hostAddBot(); await new Promise(r => setTimeout(r, 300)); D.hostStart(); return true;`);
+    await B.until(`return !!D.App.view;`, 15000, 'гра почалась');
+    await sleep(1500);
+    let a = await A.run(ST), b = await B.run(ST);
+    const seatA = a.seat, seatB = b.seat;
+    log(`кімната ${code}: Аня (хост) місце ${seatA}, Богдан місце ${seatB}`);
+
+    // 1. F5 гравця
+    const sigB = b.sig;
+    await B.send({ cmd: 'reload' });
+    b = await B.until(`const s = (() => { ${ST} })(); return s.role === 'client' && s.seat === ${seatB} && s;`, 40000, 'F5 гравця — назад на місце');
+    check(b.sig === sigB, `F5 гравця: повернувся на місце ${b.seat}, карти ті самі`);
+    a = await A.run(ST); log('після F5 гравця місця в A: ' + a.si);
+
+    // 2. F5 хоста
+    await A.send({ cmd: 'reload' });
+    a = await A.until(`const s = (() => { ${ST} })(); return s.role === 'host' && s.game && /відкрита/.test(s.net) && s;`, 40000, 'F5 хоста — кімната знову відкрита');
+    b = await B.until(`const s = (() => { ${ST} })(); return s.seat === ${seatB} && s.role === 'client' && D.H.seats.length === 0 && s;`, 40000, 'Богдан повернувся до хоста');
+    check(a.seat === seatA, `F5 хоста: кімната ${a.code} знову відкрита, гра та сама; Богдан на місці ${b.seat}`);
+    a = await A.run(ST); log('після F5 хоста місця в A: ' + a.si + ' мережа: ' + a.net);
+    await sleep(3000); a = await A.run(ST); b = await B.run(ST); log('через 3 с: A ' + a.role + ' ' + a.si + ' | B ' + b.role + ' ' + b.si);
+
+    // 3. передати хост Богдану
+    await A.until(`const x = D.H.seats[${seatB}]; return !!(x && x.online && x.conn && x.conn.open);`, 30000, 'Богдан на зв’язку в хоста');
+    await A.run(`D.hostTransfer(${seatB}); return true;`);
+    b = await B.until(`const s = (() => { ${ST} })(); return s.role === 'host' && s.game && /відкрита/.test(s.net) && s;`, 40000, 'Богдан став хостом');
+    a = await A.until(`const s = (() => { ${ST} })(); return s.role === 'client' && s.seat === ${seatA} && s;`, 40000, 'Аня — гравець на своєму місці');
+    check(b.seat === seatB && b.code === code, `передача хоста: Богдан — хост (місце ${b.seat}), Аня — гравець (місце ${a.seat}), кімната та сама`);
+
+    // 4. F5 нового хоста
+    await B.send({ cmd: 'reload' });
+    b = await B.until(`const s = (() => { ${ST} })(); return s.role === 'host' && s.game && /відкрита/.test(s.net) && s;`, 40000, 'F5 нового хоста');
+    a = await A.until(`const s = (() => { ${ST} })(); return s.role === 'client' && s.seat === ${seatA} && s;`, 40000, 'Аня повернулась до нового хоста');
+    check(true, `F5 нового хоста: Богдан знову хост, Аня на місці ${a.seat}`);
+
+    // 5. F5 старого хоста — має лишитись гравцем, а не відкрити кімнату вдруге
+    await A.send({ cmd: 'reload' });
+    a = await A.until(`const s = (() => { ${ST} })(); return s.role && s.seat === ${seatA} && s;`, 40000, 'F5 старого хоста');
+    await sleep(2500);
+    a = await A.run(ST); b = await B.run(ST);
+    check(a.role === 'client' && b.role === 'host', `F5 старого хоста: Аня ${a.role === 'client' ? 'лишилась гравцем' : 'СТАЛА ' + a.role}, Богдан ${b.role}`);
+
+    // 6. обидва виходять → списки кімнат
+    await A.run(`D.leave(); return true;`); await sleep(800);
+    await B.run(`D.leave(); return true;`); await sleep(1500);
+    const ra = await A.run(resumeRows), rb = await B.run(resumeRows);
+    log('список Ані: ' + JSON.stringify(ra)); log('список Богдана: ' + JSON.stringify(rb));
+    check(ra.some(t => t.includes(code) && /Повернутися/.test(t)) && !ra.some(t => t.includes(code) && /Відкрити|як хост/.test(t)), 'в Ані кімната — «Повернутися» (гравець), не «Відкрити»');
+    check(rb.some(t => t.includes(code) && /Відкрити|як хост/.test(t)), 'у Богдана кімната — «Відкрити кімнату» / «Продовжити як хост» (хост)');
+    const sa = await server('rooma'), sb = await server('roomb');
+    const ea = sa.find(x => x.code === code), eb = sb.find(x => x.code === code);
+    check(ea && ea.role === 'client' && eb && eb.role === 'host', `на сервері: Аня — ${ea && ea.role}, Богдан — ${eb && eb.role}`);
+
+    // 7. відкрити з рядків списку: Богдан — хост, Аня — повертається
+    check(await B.run(clickRow, { code, word: 'Відкрити' }) || await B.run(clickRow, { code, word: 'як хост' }), 'Богдан тисне «Відкрити кімнату»');
+    b = await B.until(`const s = (() => { ${ST} })(); return s.role === 'host' && /відкрита/.test(s.net) && s;`, 40000, 'кімната знову відкрита зі списку');
+    check(await A.run(clickRow, { code, word: 'Повернутися' }), 'Аня тисне «Повернутися»');
+    a = await A.until(`const s = (() => { ${ST} })(); return s.role === 'client' && (s.seat === ${seatA} || s.lobby) && s;`, 40000, 'Аня повернулась зі списку');
+    check(b.game ? a.seat === seatA : a.lobby, `відкрито зі списку: ${b.game ? 'гра та сама, Аня на місці ' + a.seat : 'лобі (гра відкладена)'}`);
+    log(fails ? 'ROOMS FAIL (' + fails + ')' : 'ROOMS OK');
+  } catch (e) {
+    log('ПОМИЛКА: ' + e.message);
+    for (const [nm, d] of [['A', window.__A], ['B', window.__B]]) { try { log(nm + ': ' + JSON.stringify(await d.run(ST + ''.slice(0)).catch(x => x.message)) + ' тост: ' + await d.run(`return (w.document.getElementById('toast') || {}).textContent || '';`)); } catch (x) { log(nm + ': ?'); } }
+    log('ROOMS FAIL');
+  }
+})();
+</script></body></html>

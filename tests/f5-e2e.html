@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>F5 посеред гри — тест мережі</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:640px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style></head>
+<body><pre id="out">старт…</pre><iframe id="a"></iframe><iframe id="b"></iframe>
+<script>
+/* ?game=holdem|durak|bj|liar|bridge  &times=N — гравець (B) посеред гри оновлює сторінку N разів: має повернутися на своє місце, з тими ж картами. */
+const CFG = { bridge: ['index.html?bridge', 'BridgeDebug', 'bridge'], liar: ['liar.html', 'LiarDebug', 'liar'], bj: ['blackjack.html', 'BJDebug', 'bj'], durak: ['durak.html', 'DurakDebug', 'durak'], holdem: ['holdem.html', 'PokerDebug', 'pk'] };
+const q = new URLSearchParams(location.search), game = q.get('game') || 'holdem', [page, dbg, pre] = CFG[game], TIMES = +(q.get('times') || 2), WHO = q.get('who') || 'client';
+const out = document.getElementById('out');
+const log = s => { out.textContent += '\n' + s; fetch('/__e2e?' + encodeURIComponent('f5 ' + game + ': ' + s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(200); } throw new Error('таймаут: ' + what); }
+const fa = document.getElementById('a'), fb = document.getElementById('b');
+const load = f => new Promise(r => { f.onload = () => r(f.contentWindow); f.src = '../' + page; });
+(async () => {
+  try {
+    ['host', 'client'].forEach(k => localStorage.removeItem(pre + '.' + k + '.v1')); sessionStorage.clear();
+    const [a, b0] = await Promise.all([load(fa), load(fb)]);
+    await until(() => a[dbg] && b0[dbg], 15000, 'сторінки');
+    if (WHO === 'host') { b0.Account.set('друг', '2222', false); a.Account.set('хост', '1111', true); } else { a.Account.set('хост', '1111', false); b0.Account.set('друг', '2222', true); }
+    if (game === 'bridge') [a, b0].forEach(w => { const g = w.document.getElementById('go-bridge'); if (g && g.offsetParent) g.click(); });
+    a.document.getElementById('in-name').value = 'Хост'; b0.document.getElementById('in-name').value = 'Друг';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a[dbg].App.netState), 30000, 'кімната відкрита');
+    const D = a[dbg], code = D.App.code;
+    b0.document.getElementById('in-code').value = code;
+    b0.document.getElementById('btn-join').click();
+    await until(() => D.H.seats.length === 2 && b0[dbg].App.lobby, 40000, 'гравець підключився');
+    D.hostAddBot(); await sleep(300); D.hostStart();
+    await until(() => b0[dbg].App.view, 15000, 'гра почалась');
+    await sleep(1500);
+    const seat0 = b0[dbg].App.view.seat;
+    log(`гра йде, друг сидить на місці ${seat0}; токен ${String(b0[dbg].App.token).slice(0, 8)}`);
+    let b = b0, ok = true;
+    if (WHO === 'host') {   // оновлює ХОСТ: має відкрити ту саму кімнату й гру, друг — повернутися до нього
+      const hostSeat = D.App.view.seat, B = b0[dbg];
+      let A = a;
+      for (let t = 1; t <= TIMES; t++) {
+        const reloaded = new Promise(r => { fa.onload = () => r(fa.contentWindow); });
+        A.location.reload();
+        A = await reloaded;
+        await until(() => A[dbg], 15000, 'сторінка після F5');
+        try {
+          await until(() => A[dbg].App.role === 'host' && A[dbg].H.game && /відкрита/.test(A[dbg].App.netState), 40000, 'хост відкрив кімнату знову');
+          await until(() => A[dbg].H.seats[seat0] && A[dbg].H.seats[seat0].online && B.App.view && B.App.view.seat === seat0, 40000, 'друг повернувся до хоста');
+        } catch (e) {
+          log(`F5 хоста #${t}: НЕ ВІДНОВИЛОСЬ (${e.message}) — у A role=${A[dbg].App.role} code=${A[dbg].App.code} net="${A[dbg].App.netState}" гра=${!!A[dbg].H.game}; у друга role=${B.App.role} net="${B.App.netState}" view.seat=${B.App.view && B.App.view.seat} тост A: ${(A.document.getElementById('toast') || {}).textContent || ''} | B: ${(b0.document.getElementById('toast') || {}).textContent || ''}`);
+          ok = false; break;
+        }
+        log(`F5 хоста #${t}: кімната ${A[dbg].App.code} знову відкрита, гра та сама (роздача ${A[dbg].H.game.hand}), друг на місці ${B.App.view.seat}; хост ${B.App.role === 'host' ? 'перейшов до друга!' : 'лишився хостом'}`);
+        if (B.App.role === 'host') ok = false;
+        await sleep(2500);
+      }
+      log(ok ? 'F5 OK' : 'F5 FAIL');
+      return;
+    }
+    for (let t = 1; t <= TIMES; t++) {
+      const reloaded = new Promise(r => { fb.onload = () => r(fb.contentWindow); });
+      b.location.reload();
+      b = await reloaded;
+      await until(() => b[dbg], 15000, 'сторінка після F5');
+      let v;
+      try { v = await until(() => b[dbg].App.view && b[dbg].App.view.seat >= 0 && b[dbg].App.view, 30000, 'повернення за стіл'); }
+      catch (e) { log(`F5 #${t}: НЕ ПОВЕРНУВСЯ — role=${b[dbg].App.role} code=${b[dbg].App.code} net="${b[dbg].App.netState}" view.seat=${b[dbg].App.view && b[dbg].App.view.seat} lobby=${!!b[dbg].App.lobby}; у хоста місць ${D.H.seats.length}, глядачів ${D.H.specs.length}, місце онлайн=${D.H.seats[seat0] && D.H.seats[seat0].online}; live=${JSON.stringify(b.Account.live(game === 'holdem' ? 'holdem' : game))}; тост: ${(b.document.getElementById('toast') || {}).textContent || ''}`); ok = false; break; }
+      log(`F5 #${t}: повернувся на місце ${v.seat} (було ${seat0}), у хоста місць ${D.H.seats.length}, глядачів ${D.H.specs.length}`);
+      if (v.seat !== seat0 || D.H.specs.length) ok = false;
+      await sleep(2500);
+    }
+    log(ok ? 'F5 OK' : 'F5 FAIL');
+  } catch (e) { log('ПОМИЛКА: ' + e.message); }
+})();
+</script></body></html>

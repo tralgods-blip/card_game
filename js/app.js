@@ -661,6 +661,7 @@
   }
 
   function hostSave() {
+    if (App.role !== 'host' || H.moving) return;   // хост уже передається (чи ми не хост) — не записувати себе хостом знову
     RoomTime.touch('bridge', App.code, !!H.game);
     const state = {
       chat: (H.chat || []).slice(-80), code: App.code, limit: H.limit, fx: H.fx, game: H.game, ts: Date.now(),
