@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>…</title><style>html,body,iframe{margin:0;border:0;width:100%;height:100%}</style></head><body>
+<iframe id="f" src="../holdem3d.html?auto"></iframe>
+<script>
+// стан 3D-холдему в заголовку: хто скинув і де лежать його карти
+setInterval(() => {
+  try {
+    const w = document.getElementById('f').contentWindow, H = w.H3D; if (!H) return;
+    const g = H.g, out = [];
+    g.players.forEach((p, i) => { if (p.folded) p.hole.forEach(c => { const o = H.cards.get(c.id); out.push(i + ':' + (o ? (o.obj.visible ? 'V' : 'h') + (o.mucked ? 'm' : '') + o.obj.position.toArray().map(n => n.toFixed(1)).join('/') : 'none')); }); });
+    document.title = 'ph=' + g.phase + ' t=' + g.turn + ' now=' + Math.round(w.performance.now()) + ' tw=' + H.tweens.length + '[' + H.tweens.slice(0,3).map(t => Math.round(t.t0) + '+' + t.ms).join(',') + ']' + ' | ' + out.join(' ');
+  } catch (e) { document.title = 'ERR ' + e.message; }
+}, 300);
+</script></body></html>
