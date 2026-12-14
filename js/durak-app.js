@@ -126,9 +126,22 @@
   //                               ХОСТ
   // =====================================================================
   const meIdx = () => H.seats.findIndex(s => s.kind === 'host');
+  // чат (js/chat.js): хост перевіряє повідомлення, зберігає історію в стані кімнати й розсилає всім — гравцям, їхнім «дзеркалам», глядачам
+  function hostChat(name, text) {
+    const m = Chat.make(name, text);
+    if (!m) return;
+    H.chat = (H.chat || []).concat(m).slice(-80);
+    const msg = { t: 'chat', list: [m] };
+    H.seats.forEach(x => { if (x.conn) send(x.conn, msg); });
+    (H.specs || []).forEach(x => send(x.conn, msg));
+    M().all(c => send(c, msg));
+    Chat.receive([m]);
+    hostSave();
+  }
   const isBotSeat = s => s.kind === 'bot';
 
   function hostCreate(name) {
+    H.chat = []; Chat.reset();
     App.code = Net.makeCode();
     H.seats = [{ token: Account.roomToken(App.code), name, kind: 'host', online: true, login: Account.login }];
     H.origHost = H.seats[0].token;
@@ -139,6 +152,7 @@
   // keep — F5 посеред гри: одразу за стіл. Без keep (вийшли й знову відкрили кімнату) — у лобі, незакінчена гра відкладається
   function hostResume(saved, keep) {
     App.code = saved.code;
+    H.chat = saved.chat || []; Chat.reset(); Chat.receive(H.chat, true); App.chatCode = App.code;
     const live = saved.game && saved.game.phase !== 'matchOver' ? saved.game : null;
     if (!keep) { H.parked = live ? { game: live, seats: saved.seats } : saved.parked || null; saved = { ...saved, game: null }; }
     else H.parked = saved.parked || null;
@@ -207,6 +221,7 @@
   function hostOnData(conn, d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello') {
+      setTimeout(() => send(conn, { t: 'chat', list: H.chat || [], quiet: true }), 400);
       const token = String(d.token || '').slice(0, 64), name = cleanName(d.name) || 'Гравець', login = Account.normLogin(d.login);
       if (!token) return;
       if (login && (H.seats.some(s => s.login === login && s.token !== token) || H.specs.some(x => x.login === login && x.token !== token))) {
@@ -243,6 +258,13 @@
       H.seats.push({ token, name: uniqName(name), kind: 'human', conn, online: true, login, dev: d.dev });
       toast(`${name} приєднується`);
       hostChanged();
+      return;
+    }
+    if (d.t === 'chat') {
+      let k = H.seats.findIndex(s => s.conn === conn);
+      if (k < 0) k = M().seatOf(conn);
+      const sp = (H.specs || []).find(x => x.conn === conn);
+      hostChat(k >= 0 ? H.seats[k].name : sp ? sp.name : '', d.text);
       return;
     }
     let i = H.seats.findIndex(s => s.conn === conn);
@@ -392,7 +414,7 @@
   // ---------- запасна копія гри: якщо хост вилетить, гру підхопить наступний гравець ----------
   const meTok = () => { const x = H.seats[meIdx()]; return x ? x.token : ''; };
   function hostState() {
-    return { code: App.code, game: H.game, opts: H.opts, ts: Date.now(), seats: H.seats.map(({ conn, ...x }) => x), origHost: H.origHost || '', parked: H.game ? null : H.parked || null };
+    return { chat: (H.chat || []).slice(-80), code: App.code, game: H.game, opts: H.opts, ts: Date.now(), seats: H.seats.map(({ conn, ...x }) => x), origHost: H.origHost || '', parked: H.game ? null : H.parked || null };
   }
   function successorIdx() {
     const n = H.seats.length, mi = meIdx();
@@ -448,6 +470,7 @@
     if (App.client) App.client.close();
     App.client = null;
     App.code = st.code;
+    H.chat = st.chat || Chat.history; App.chatCode = st.code;
     H.game = st.game || null;
     if (st.opts) H.opts = E.normOpts(st.opts);
     H.parked = st.parked || null;
@@ -576,6 +599,7 @@
   //                              ГРАВЕЦЬ
   // =====================================================================
   function clientJoin(code, name, keepView) {
+    if (App.chatCode !== code) { Chat.reset(); App.chatCode = code; }
     App.role = 'client'; App.code = code; App.lobby = null; if (!keepView) App.view = null;
     document.body.classList.remove('is-host');
     const saved = loadJSON(LS_CLIENT);
@@ -615,6 +639,7 @@
     else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); localStorage.removeItem(LS_CLIENT); leave(); }
     else if (d.t === 'take-host' && d.state) hostTakeover(d.state);
     else if (d.t === 'host-moving') toast(`Хоста передано: ${d.name}. Перепідключення…`, 4000);
+    else if (d.t === 'chat') Chat.receive(d.list, d.quiet);
     else if (d.t === 'backup') App.backup = d.state ? { state: d.state, ts: Date.now() } : null;
   }
 
@@ -1352,6 +1377,20 @@
       if (h && h.code === room) hostResume(h, true); else clientJoin(room, nm);
     }
   }
+
+  Chat.init({
+    send: text => {
+      if (App.role === 'host') { const x = H.seats[meIdx()]; hostChat(x ? x.name : (cleanName(Account.name) || 'Хост'), text); }
+      else if (!App.client || !App.client.send({ t: 'chat', text })) toast('Немає зв’язку з хостом');
+    },
+    active: () => !!App.role,
+    view: () => App.view,
+    myName: () => {
+      const v = App.view, L = App.lobby;
+      if (v && v.seat >= 0 && v.players[v.seat]) return v.players[v.seat].name;
+      return L && L.seats && L.seats[L.me] ? L.seats[L.me].name : '';
+    },
+  });
 
   window.DurakDebug = { App, H, E, act, hostTransfer, clientFailover, hostResume, clientJoin, hostCreate, hostAddBot, hostStart, hostChanged, hostKick, hostProceed, hostToLobby, hostTogglePause, hostSetOpt, hostParkedResume, hostEndMatch, openInfo, leave };
   init();

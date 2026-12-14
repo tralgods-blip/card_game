@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#000}iframe{border:0;width:100vw;height:100vh}</style></head><body>
+<iframe id="f"></iframe><script>
+/* знімок: демо гри + відкритий чат з історією + хмаринка біля суперника */
+const q = new URLSearchParams(location.search), f = document.getElementById('f');
+f.src = q.get('src');
+f.onload = () => setTimeout(() => {
+  const w = f.contentWindow, C = w.Chat, v = w[q.get('dbg')].App.view, me = v.seat, opp = v.players.findIndex((p, i) => i !== me && p);
+  w[q.get('dbg')].App.role = w[q.get('dbg')].App.role || 'host';
+  const t = Date.now();
+  C.receive([{ id: 'a1', name: v.players[opp].name, text: 'Всім привіт! Граємо до 5 очок?', ts: t - 120000 }, { id: 'a2', name: v.players[me].name, text: 'Так, давай 👍', ts: t - 60000 }], true);
+  if (!q.has('nopanel')) document.getElementById('f').contentDocument.getElementById('chat-btn').click();
+  C.receive([{ id: 'a3', name: v.players[opp].name, text: 'Ну що, хто ходить?', ts: t }]);
+}, +(q.get('wait') || 1500));
+</script></body></html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Чат — тест мережі</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:640px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style></head>
+<body><pre id="out">старт…</pre><iframe id="a"></iframe><iframe id="b"></iframe>
+<script>
+/* ?game=bridge|liar|bj|durak|holdem — хост (A) і гравець (B) через справжній PeerJS: чат у лобі, у грі (хмаринка біля гравця),
+ * історія після перепідключення, ліміт довжини, екранування HTML. */
+const CFG = { bridge: ['index.html?bridge', 'BridgeDebug', 'bridge'], liar: ['liar.html', 'LiarDebug', 'liar'], bj: ['blackjack.html', 'BJDebug', 'bj'], durak: ['durak.html', 'DurakDebug', 'durak'], holdem: ['holdem.html', 'PokerDebug', 'pk'] };
+const game = new URLSearchParams(location.search).get('game') || 'holdem', [page, dbg, pre] = CFG[game];
+const out = document.getElementById('out');
+const log = s => { out.textContent += '\n' + s; fetch('/__e2e?' + encodeURIComponent('chat ' + game + ': ' + s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(200); } throw new Error('таймаут: ' + what); }
+const fa = document.getElementById('a'), fb = document.getElementById('b');
+const load = (f) => new Promise(r => { f.onload = () => r(f.contentWindow); f.src = '../' + page; });
+const say = (w, text) => { const p = w.document.getElementById('chat-panel'); p.querySelector('.chat-in').value = text; p.querySelector('form').requestSubmit(); };
+const has = (w, text) => w.Chat.history.some(m => m.text === text);
+(async () => {
+  try {
+    ['host', 'client'].forEach(k => localStorage.removeItem((game === 'holdem' ? 'pk' : game === 'bridge' ? 'bridge' : game) + '.' + k + '.v1'));
+    localStorage.removeItem('bridge.rooms.v1'); sessionStorage.clear();
+    const [a, b] = await Promise.all([load(fa), load(fb)]);
+    await until(() => a[dbg] && b[dbg] && a.Chat && b.Chat, 15000, 'сторінки');
+    a.Account.set('хост', '1111', false); b.Account.set('друг', '2222', false);
+    if (game === 'bridge') { [a, b].forEach(w => { const g = w.document.getElementById('games'); if (g && !g.classList.contains('hidden')) w.document.getElementById('go-bridge').click(); }); }
+    a.document.getElementById('in-name').value = 'Хост'; b.document.getElementById('in-name').value = 'Друг';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a[dbg].App.netState), 30000, 'кімната відкрита');
+    const code = a[dbg].App.code;
+    b.document.getElementById('in-code').value = code;
+    b.document.getElementById('btn-join').click();
+    await until(() => a[dbg].H.seats.length === 2 && b[dbg].App.lobby, 40000, 'гравець підключився');
+    await sleep(900); const btnA = a.document.getElementById('chat-btn');
+    log('кнопка чату в лобі видна: ' + (!!btnA && !btnA.classList.contains('hidden')));
+    say(a, 'Привіт з лобі!');
+    say(b, 'Привіт, хосте <b>!</b>');
+    await until(() => has(b, 'Привіт з лобі!') && has(a, 'Привіт, хосте <b>!</b>'), 8000, 'обмін у лобі');
+    log('лобі: обидва бачать обидва повідомлення');
+    const badge = a.document.querySelector('#chat-btn .chat-badge').textContent;
+    log('у хоста лічильник непрочитаних: ' + badge);
+    a[dbg].hostAddBot(); await sleep(300); a[dbg].hostStart();
+    await until(() => b[dbg].App.view && a[dbg].App.view, 15000, 'гра почалась');
+    await sleep(1500);
+    const inBar = a.document.getElementById('chat-btn').closest('.bar');
+    log('у грі кнопка чату у верхньому рядку: ' + !!inBar);
+    say(b, 'Ходи вже 🙂');
+    await until(() => has(a, 'Ходи вже 🙂'), 8000, 'повідомлення в грі');
+    await sleep(300);
+    const bub = [...a.document.querySelectorAll('.chat-say')].find(x => x.textContent.includes('Ходи вже'));
+    log('хмаринка в хоста: ' + (bub ? (bub.classList.contains('at-btn') ? 'біля кнопки чату' : 'біля гравця') : 'НЕМА'));
+    const escaped = a.document.querySelector('#chat-panel .chat-list') && !a.document.querySelector('#chat-panel .chat-list b');
+    say(b, 'x'.repeat(500));
+    await until(() => a.Chat.history.some(m => /^x+$/.test(m.text)), 8000, 'довге повідомлення');
+    const longLen = a.Chat.history.find(m => /^x+$/.test(m.text)).text.length;
+    // гравець вийшов і повернувся — бачить історію
+    b[dbg].leave(); await sleep(800);
+    b.Chat.reset();
+    b[dbg].clientJoin(code, 'Друг');
+    await until(() => has(b, 'Привіт з лобі!') && has(b, 'Ходи вже 🙂'), 30000, 'історія після перепідключення');
+    log('після перепідключення історія є: ' + b.Chat.history.length + ' повідомлень');
+    // відкрити вікно — повідомлення в порядку, нові знизу
+    b.document.getElementById('chat-btn').click(); await sleep(200);
+    const items = [...b.document.querySelectorAll('#chat-panel .chat-t')].map(x => x.textContent);
+    const order = items.indexOf('Привіт з лобі!') < items.indexOf('Ходи вже 🙂');
+    log(`довжина обрізана до ${longLen}; HTML не виконується: ${!b.document.querySelector('#chat-panel .chat-list b')}; порядок (нові знизу): ${order}`);
+    log(bub && longLen === 200 && order && !b.document.querySelector('#chat-panel .chat-list b') ? 'CHAT OK' : 'CHAT FAIL');
+  } catch (e) { log('ПОМИЛКА: ' + e.message); }
+})();
+</script></body></html>

@@ -55,6 +55,13 @@ f.onload = () => {
     const pre = document.createElement('pre'); pre.id = 'measure'; pre.style.cssText = 'position:fixed;top:0;left:0;color:#ff0;background:#000;font:11px monospace'; pre.textContent = 'W=' + W + ' scroll=' + w.document.documentElement.scrollWidth + '\n' + out.slice(0, 30).join('\n');
     document.body.appendChild(pre);
   }, 500);
+  if (q.has('chat')) setTimeout(() => {   // чат: історія + відкрите вікно + хмаринка біля суперника
+    const A = (w.PokerDebug || w.DurakDebug).App, v = A.view, me = v.seat, opp = (me + 1) % v.players.length, t = Date.now();
+    w.Chat.receive([{ id: 'a1', name: v.players[opp].name, text: 'Всім привіт! Граємо до кінця?', ts: t - 120000 }, { id: 'a2', name: v.players[me].name, text: 'Так, давай 👍', ts: t - 60000 }], true);
+    if (q.get('chat') !== 'closed') w.document.getElementById('chat-btn').click();
+    w.Chat.receive([{ id: 'a3', name: v.players[opp].name, text: 'Ну що, хто ходить? 😄', ts: t }]);
+    setTimeout(() => w.document.getAnimations().forEach(a => { if (a.effect && a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('chat-say')) { a.pause(); a.currentTime = 1200; } }), 50);
+  }, +(q.get('chatAt') || 900));
 };
 if (q.has('w')) { f.style.width = q.get('w') + 'px'; f.style.height = (q.get('h') || 844) + 'px'; }
 f.src = '../holdem.html';
