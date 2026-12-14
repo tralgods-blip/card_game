@@ -8,7 +8,7 @@
   const LS_HOST = 'pk.host.v1', LS_CLIENT = 'pk.client.v1', LS_NAME = 'bridge.name', LS_OPTS = 'pk.opts.v1';
   const BOT_NAMES = ['Остап', 'Марта', 'Тарас', 'Ліна', 'Богдан', 'Ярина', 'Назар', 'Олеся', 'Степан', 'Зоряна'];
   const NICK_COLORS = ['#7fd3ff', '#ffd166', '#c39bff', '#7ef29d', '#ff9ff3', '#ffb86b', '#6ee7e7', '#d4f07a', '#a0c4ff', '#f7a6c8'];
-  const TURN_MS = 45000, STREET_MS = 1100, RUNOUT_MS = 1800, SHOW_MS = 7500, FOLD_MS = 5000, STAGGER = 130, FLY_MS = 420;
+  const TURN_MS = 15000, STREET_MS = 1100, RUNOUT_MS = 1800, SHOW_MS = 7500, FOLD_MS = 5000, STAGGER = 130, FLY_MS = 420;
 
   const App = { role: null, code: null, lobby: null, view: null, client: null, netState: '', raiseTo: 0, raiseKey: null,
     cardAnim: new Map(), hidden: new Set(), flipAt: new Map(), queueEnd: 0 };
@@ -998,10 +998,10 @@
     const mine = live && v.turn === v.seat;
     if (mine) {
       const k = v.hand + ':' + v.turnNo;
-      if (left <= 10000 && left > 0 && App.warnKey !== k) { App.warnKey = k; sfx.warn(10); }
+      if (left <= 5000 && left > 0 && App.warnKey !== k) { App.warnKey = k; sfx.warn(5); }
     }
     const txt = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
-    el.className = !live || left <= 0 ? 'hidden' : (mine ? 'mine' : '') + (left < 10000 ? ' warn' : '');
+    el.className = !live || left <= 0 ? 'hidden' : (mine ? 'mine' : '') + (left < 5000 ? ' warn' : '');
     el.innerHTML = live ? `⏱ ${mine ? 'Ваш час' : esc(v.players[v.turn].name)}: <b>${txt}</b>` : '';
     document.querySelectorAll('.pk-seat .o-tm').forEach(x => { x.textContent = '⏱ ' + txt; x.classList.toggle('warn', left < 10000); x.style.display = live && left > 0 ? '' : 'none'; });
   }
