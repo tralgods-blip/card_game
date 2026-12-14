@@ -153,11 +153,16 @@ body.is-host .bar #bar-pop [data-open="rules"] { display: block; }
 @media (hover: hover) and (pointer: fine) { #pk-board-cards .card { cursor: zoom-in; } }
 
 /* ---------- 3D-стіл (js/poker3d.js): полотно поверх арени, плаский стіл ховається, але тримає розміри ---------- */
-#pk3d, #pk3d-ui { display: none; }
-body.pk3d #pk3d { display: block; position: absolute; left: 0; top: 0; z-index: 1; }
-body.pk3d #pk3d-ui { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-body.pk3d #pk-table { visibility: hidden; }
-body.pk3d #pk-table *, body.pk3d .say, body.pk3d .chip-fly { visibility: hidden !important; }   /* анімації пласкаго столу не просвічують */
+/* перехід: pk3d — 3D увімкнено (плаский стіл тане), pk3d-show — полотно проявилось, pk3d-done — плаский сховано повністю;
+ * pk3d-out — 3D гасне назад у 2D */
+#pk3d, #pk3d-ui { display: none; opacity: 0; transition: opacity .7s ease; }
+body.pk3d #pk3d, body.pk3d-out #pk3d { display: block; position: absolute; left: 0; top: 0; z-index: 1; }
+body.pk3d #pk3d-ui, body.pk3d-out #pk3d-ui { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+body.pk3d-show #pk3d, body.pk3d-show #pk3d-ui { opacity: 1; }
+#pk-table { transition: opacity .6s ease; }
+body.pk3d #pk-table { opacity: 0; pointer-events: none; }
+body.pk3d .say, body.pk3d .chip-fly { visibility: hidden !important; }
+body.pk3d-done #pk-table, body.pk3d-done #pk-table * { visibility: hidden !important; }   /* анімації пласкаго столу не просвічують */
 .p3-plate { position: absolute; transform: translate(-50%, -50%); min-width: 92px; padding: 4px 11px 6px; border-radius: 12px; text-align: center;
   background: rgba(6, 22, 15, .8); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); transition: border-color .2s, box-shadow .2s, opacity .3s; }
 .p3-plate .nm { font-weight: 700; font-size: 14px; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
@@ -190,3 +195,12 @@ body.pk3d #btn-3d { color: var(--gold); border-color: rgba(242, 193, 78, .6); }
 /* мої карти в 3D — звичайні, під столом (js/poker3d.js mine()) */
 .p3-mine { width: auto; z-index: 3; }
 .p3-mine .pk-hole > .card { box-shadow: 0 6px 16px rgba(0, 0, 0, .55); }
+/* підписи ставок і банку в 3D */
+.p3-amt { position: absolute; transform: translate(-50%, -100%); padding: 1px 8px; border-radius: 9px; background: rgba(0, 0, 0, .62); border: 1px solid rgba(242, 193, 78, .55);
+  color: var(--gold); font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p3-pot { position: absolute; transform: translate(-50%, -50%); padding: 2px 12px; border-radius: 12px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(242, 193, 78, .5); font-size: 15px; white-space: nowrap; }
+.p3-pot b { color: var(--gold); }
+#pk3d-ui.tight .p3-plate { min-width: 74px; padding: 3px 7px 4px; }
+#pk3d-ui.tight .p3-plate .nm { font-size: 12.5px; max-width: 104px; }
+#pk3d-ui.tight .p3-plate .ch { font-size: 12px; }
+@media (max-width: 600px) { .p3-amt { font-size: 11px; padding: 0 5px; } .p3-pot { font-size: 13px; } #pk3d-ui.tight .p3-plate { min-width: 54px; } #pk3d-ui.tight .p3-plate .nm { font-size: 10.5px; max-width: 70px; } }

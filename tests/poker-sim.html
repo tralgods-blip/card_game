@@ -31,7 +31,7 @@ function check(g, base, tag) {
   if (g.players.some(p => p.chips < 0 || p.bet < 0)) throw new Error('мінусові фішки');
 }
 for (let m = 0; m < N; m++) {
-  const n = 2 + (m % 9), mode = m % 3 === 0 ? 'cash' : 'tour';
+  const n = 2 + (m % 11), mode = m % 3 === 0 ? 'cash' : 'tour';
   const g = E.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, isBot: true })), { mode, chips: [1000, 2000, 5000][m % 3], speed: ['fast', 'normal', 'slow'][m % 3], end: mode === 'cash' ? 'h30' : 'free' });
   g.extra = 0;
   const base = n * g.opts.chips;

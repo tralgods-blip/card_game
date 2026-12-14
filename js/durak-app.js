@@ -46,8 +46,7 @@
     const face = !!FACE[c.r];
     d.className = 'card' + (isRed(c.s) ? ' red' : '') + (face ? ' pic' : '') + (extra ? ' ' + extra : '');
     const r = E.rs(c.r), s = E.SUIT_SYM[c.s];
-    d.innerHTML = (face ? `<img class="c-img" src="img/cards/${c.r}${c.s}.png" alt="" draggable="false">` : `<span class="c-mid">${s}</span>`)
-      + `<span class="c-tl">${r}<br>${s}</span><span class="c-br">${r}<br>${s}</span><span class="c-pip">${s}</span>`;
+    d.innerHTML = CardFace.inner(c, r, s);   // js/cards.js — спільний вигляд карти
     d.dataset.id = c.id;
     return d;
   }

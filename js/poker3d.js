@@ -9,7 +9,7 @@
   const E = window.PokerEngine;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => Math.round(n).toLocaleString('uk-UA');
-  let on = false, T = null, S = null, loading = null, lastV = null, lastX = {};
+  let on = false, S = null, loading = null, lastV = null, lastX = {}, wantAnim = false;
   try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* */ }
 
   // ---------- сцена (будується раз, при першому ввімкненні) ----------
@@ -97,23 +97,29 @@
   function makeCardsKit(s) {
     const { THREE } = s, RED = { H: 1, D: 1 }, cache = {};
     const rr = (x, X, Y, W, H, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); };
-    // лице — та сама колода «великий індекс», що й у HTML: великий номінал+масть ліворуч угорі, велика масть праворуч унизу;
-    // В/Д/К/Т — картинка img/cards/*.png (домальовується, коли завантажиться)
+    // лице — як HTML-карта (js/cards.js): великий індекс у двох кутах, рамка з мастями / тузом / картинкою В-Д-К
     s.faceTex = c => {
       const k = c.r + c.s;
       if (cache[k]) return cache[k];
-      const col = RED[c.s] ? '#c8202c' : '#16161a', sym = E.SUIT_SYM[c.s], lab = E.RANK_LABEL[c.r] || c.r, pic = 'JQKA'.includes(c.r);
+      const col = RED[c.s] ? '#c8202c' : '#16161a', sym = E.SUIT_SYM[c.s], lab = E.RANK_LABEL[c.r] || c.r, pic = 'JQK'.includes(c.r);
+      const FX = 66, FY = 69, FW = 124, FH = 226;   // рамка (у пікселях текстури 256×364)
       let img = null;
       const draw = (x, w, h) => {
         x.clearRect(0, 0, w, h);
         rr(x, 2, 2, w - 4, h - 4, 22); x.fillStyle = '#fdfcf8'; x.fill(); x.strokeStyle = '#cfcabd'; x.lineWidth = 3; x.stroke();
-        if (img) { x.save(); rr(x, 2, 2, w - 4, h - 4, 22); x.clip(); x.drawImage(img, 0, 0, w, h); x.restore(); }
-        x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-        // плашки під позначки на картинках
-        if (pic) { x.fillStyle = '#fff'; rr(x, 0, 0, 108, 150, 18); x.fill(); rr(x, w - 104, h - 104, 104, 104, 18); x.fill(); x.fillStyle = col; }
-        x.font = `900 ${lab.length > 1 ? 74 : 92}px "Arial Black", Arial, sans-serif`; x.fillText(lab, 54, 84);
-        x.font = '64px "Segoe UI Symbol", "DejaVu Sans", sans-serif'; x.fillText(sym, 54, 142);
-        x.font = `${pic ? 92 : 170}px "Segoe UI Symbol", "DejaVu Sans", sans-serif`; x.textAlign = 'right'; x.fillText(sym, w - 12, h - (pic ? 14 : 16));
+        x.save(); x.beginPath(); x.rect(FX, FY, FW, FH); x.clip();
+        if (pic && img) { const iw = FW * 1.65, ih = FH * 1.48; x.drawImage(img, FX + FW / 2 - iw / 2, FY + FH / 2 - ih / 2, iw, ih); }
+        x.restore();
+        x.strokeStyle = '#4a64b0'; x.lineWidth = 2.5; x.strokeRect(FX, FY, FW, FH);
+        x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
+        const pip = (px, py, size, flip) => { x.save(); x.translate(px, py); if (flip) x.rotate(Math.PI); x.font = `${size}px "Segoe UI Symbol", "DejaVu Sans", sans-serif`; x.fillText(sym, 0, 0); x.restore(); };
+        if (c.r === 'A') pip(FX + FW / 2, FY + FH / 2, 60, false);
+        else if (!pic) (CardFace.pipsOf(c.r) || []).forEach(([px, py]) => pip(FX + FW * (.12 + px * .76), FY + FH * (.09 + py * .82), 40, py > .5));
+        const corner = () => {
+          x.font = `600 ${lab.length > 1 ? 72 : 88}px "Arial Narrow", "Roboto Condensed", Arial, sans-serif`; x.fillText(lab, 32, 46);
+          x.font = '54px "Segoe UI Symbol", "DejaVu Sans", sans-serif'; x.fillText(sym, 32, 108);
+        };
+        corner(); x.save(); x.translate(w, h); x.rotate(Math.PI); corner(); x.restore();
       };
       const t = cache[k] = s.canvasTex(256, 364, draw);
       if (pic) {
@@ -225,7 +231,7 @@
     const side = W >= 1100 && !S.portrait ? 222 : 0;   // ліворуч — табличка лідерів
     const sx = Math.max(.4, (W - 2 * side - (S.portrait ? 80 : 120)) / W);
     // зверху — під табличку; знизу — під мої карти й мою табличку (вони під столом, не в 3D)
-    const mt = S.portrait ? 34 : 40, mb = S.fitMine ? myCardH() + (S.portrait ? 50 : 60) : 40;
+    const mt = S.portrait ? 34 : 40, mb = S.fitMine ? myCardH() + (S.portrait ? 78 : 80) : 40;
     const yTop = 1 - 2 * mt / H, yBot = -1 + 2 * mb / H, span = Math.max(.4, yTop - yBot);
     const pts = [[RX * 1.24, 0], [-RX * 1.24, 0], [0, RZ * 1.15], [0, -RZ * 1.26], [RX * .9, RZ * .95], [-RX * .9, RZ * .95], [RX * .9, -RZ * .95], [-RX * .9, -RZ * .95]]
       .map(([x, z]) => new THREE.Vector3(x, .3, z));
@@ -241,12 +247,31 @@
       const need = Math.max(mx / sx, (y1 - y0) / span);
       d *= Math.max(.6, Math.min(1.6, need));
     }
-    camera.position.copy(look).addScaledVector(dir, d);
-    camera.lookAt(look);
+    const pos = look.clone().addScaledVector(dir, d);
     // стіл — між верхнім і нижнім полем
-    camera.setViewOffset(W, H, 0, ((yTop + yBot) / 2 - ymid) * H / 2, W, H);
+    S.camFinal = { pos, look: look.clone(), off: ((yTop + yBot) / 2 - ymid) * H / 2 };
+    if (!S.camAnim) setCam(S.camFinal);
   }
-  const myCardW = () => S.portrait || S.W < 600 ? 54 : 74;   // як у 2D
+  function setCam(c) {
+    const { camera, W, H } = S;
+    camera.position.copy(c.pos); camera.lookAt(c.look);
+    camera.setViewOffset(W, H, 0, c.off, W, H);
+    camera.updateMatrixWorld();
+  }
+  // «як 2D»: камера прямо над столом — з неї плавно нахиляємось у 3D і назад
+  function topPose() {
+    const f = S.camFinal;
+    return { pos: f.look.clone().add(new S.THREE.Vector3(0, f.pos.distanceTo(f.look) * 1.12, .001)), look: f.look.clone(), off: 0 };
+  }
+  function camStep(now) {
+    const a = S.camAnim;
+    if (!a) return;
+    const k = Math.min(1, (now - a.t0) / a.ms), e = ease(k), top = topPose(), fin = S.camFinal;
+    const [A, B] = a.dir === 'in' ? [top, fin] : [fin, top];
+    setCam({ pos: A.pos.clone().lerp(B.pos, e), look: A.look.clone().lerp(B.look, e), off: A.off + (B.off - A.off) * e });
+    if (k >= 1) { S.camAnim = null; if (a.dir === 'in') setCam(fin); }
+  }
+  const myCardW = () => S.portrait || S.W < 600 ? 64 : 92;   // трохи більші, ніж у 2D
   const myCardH = () => Math.round(myCardW() * 1.42);
   function resize() {
     if (!S) return;
@@ -272,7 +297,8 @@
     ord.forEach((i, k) => { kOf[i] = k; });
     const covered = document.body.classList.contains('hand-covered');
     s.coveredWas = covered;
-    const many = n > 6, oppK = many ? .82 : 1;
+    const many = n > 6, oppK = n > 9 ? .72 : many ? .82 : 1;
+    s.over.classList.toggle('tight', n > 9);
     // карти
     const want = new Map();
     v.players.forEach((p, i) => {
@@ -339,7 +365,7 @@
         st.position.copy(b ? b.g.position : oval(ang(kOf[i], n), 1).setY(.25));
         if (b) s.scene.remove(b.g);
         tween(st, { pos: betAt(i) }, 380, { arc: .3 });
-        s.bets.set(i, { g: st, amount: amt });
+        s.bets.set(i, { g: st, amount: amt, at: betAt(i) });
       } else if (b) {
         s.bets.delete(i);
         tween(b.g, { pos: s.POT }, 450, { arc: .25, done: () => s.scene.remove(b.g) });
@@ -365,6 +391,8 @@
       else s.scene.remove(st);
     }
     if (v.phase !== 'handOver') s.pot.paid = false;
+    s.potText = potNow > 0 ? potNow : W ? W.pots.reduce((t, p) => t + p.amount, 0) : 0;
+    labels(v);
     plates(v, ord, kOf);
     mine(v);
     bubbles(v, kOf, n);
@@ -386,6 +414,21 @@
     if (s.mineEl._h !== html) { s.mineEl.innerHTML = html; s.mineEl._h = html; }
   }
 
+  // ---------- підписи: скільки поставив кожен і скільки в банку ----------
+  function labels(v) {
+    const s = S;
+    s.betLbl = s.betLbl || new Map();
+    s.betLbl.forEach((d, i) => { if (!s.bets.has(i)) { d.remove(); s.betLbl.delete(i); } });
+    s.bets.forEach((b, i) => {
+      let d = s.betLbl.get(i);
+      if (!d) { d = document.createElement('div'); d.className = 'p3-amt'; s.over.append(d); s.betLbl.set(i, d); }
+      d.textContent = fmt(b.amount);
+    });
+    if (!s.potLbl) { s.potLbl = document.createElement('div'); s.potLbl.className = 'p3-pot'; s.over.append(s.potLbl); }
+    s.potLbl.innerHTML = s.potText ? `Банк <b>${fmt(s.potText)}</b>` : '';
+    s.potLbl.style.display = s.potText ? '' : 'none';
+  }
+
   // ---------- таблички й хмаринки (HTML поверх полотна) ----------
   const v3 = () => new S.THREE.Vector3();
   function toScreen(p) { const q = v3().copy(p).project(S.camera); return { x: (q.x + 1) / 2 * S.W, y: (1 - q.y) / 2 * S.H }; }
@@ -394,7 +437,7 @@
   function plateScreen(k, n, me) {
     if (!me || !S.fitMine) return toScreen(platePos(k, n, me));
     const rail = toScreen(oval(Math.PI / 2, 1.16).setY(.1));
-    return { x: rail.x, y: rail.y + myCardH() + 42 };
+    return { x: rail.x, y: rail.y + myCardH() + 36 };
   }
   function plates(v, ord, kOf) {
     const n = ord.length, s = S;
@@ -418,6 +461,9 @@
   function placeUi() {
     const s = S;
     s.plates.forEach(d => { const q = plateScreen(d._k, d._n, d._me); d.style.left = q.x + 'px'; d.style.top = q.y + 'px'; });
+    if (s.betLbl) s.betLbl.forEach((d, i) => { const b = s.bets.get(i); if (!b) return; const q = toScreen(b.at.clone().setY(.85)); d.style.left = q.x + 'px'; d.style.top = q.y + 'px'; });
+    if (s.potLbl && s.POT) { const q = toScreen(s.POT.clone().setY(.05).add(new S.THREE.Vector3(0, 0, .62)));   // між банком і спільними картами
+      s.potLbl.style.left = q.x + 'px'; s.potLbl.style.top = q.y + 'px'; }
     if (s.mineEl && s.mine) { const rail = toScreen(oval(Math.PI / 2, 1.16).setY(.1)); s.mineEl.style.left = rail.x + 'px'; s.mineEl.style.top = (rail.y + 4 + myCardH() / 2) + 'px'; }
     // таймер ходу — смужка, що скорочується
     const tm = s.over.querySelector('.p3-tm');
@@ -444,22 +490,48 @@
   function frame() {
     if (!S) return;
     requestAnimationFrame(frame);
-    if (!on) return;
-    runTweens(performance.now());   // не час кадру rAF: він буває раніший за performance.now() — анімації стояли
+    if (!on && !S.fading) return;
+    const now = performance.now();
+    runTweens(now);   // не час кадру rAF: він буває раніший за performance.now() — анімації стояли
+    camStep(now);
     if (lastV && document.body.classList.contains('hand-covered') !== S.coveredWas) sync(lastV);
     S.renderer.render(S.scene, S.camera);
     placeUi();
   }
 
-  function apply() {
-    document.body.classList.toggle('pk3d', on && !!S);
+  const body = () => document.body.classList;
+  function setBtn() {
     const b = document.getElementById('btn-3d');
     if (b) { b.textContent = on ? '2D' : '3D'; b.title = on ? 'Звичайний плаский стіл' : 'Об’ємний стіл (3D)'; }
   }
+  const timers = [];
+  const later = (f, ms) => timers.push(setTimeout(f, ms));
+  const clearT = () => { while (timers.length) clearTimeout(timers.pop()); };
+  // одразу 3D, без анімації (сторінка відкрилась уже в 3D)
+  function showNow() { clearT(); S.fading = false; S.camAnim = null; body().remove('pk3d-out'); body().add('pk3d', 'pk3d-show', 'pk3d-done'); if (S.camFinal) setCam(S.camFinal); }
+  // 2D → 3D: плаский стіл тане, полотно з'являється, камера з-над столу нахиляється
+  function animIn() {
+    clearT(); S.fading = false;
+    body().remove('pk3d-out', 'pk3d-done', 'pk3d-show');
+    body().add('pk3d');
+    resize(); if (lastV) sync(lastV);
+    S.camAnim = { dir: 'in', t0: performance.now() + 60, ms: 1100 };
+    setCam(topPose());
+    requestAnimationFrame(() => requestAnimationFrame(() => body().add('pk3d-show')));
+    later(() => body().add('pk3d-done'), 750);
+  }
+  // 3D → 2D: камера підіймається над стіл, полотно тане, плаский стіл проявляється
+  function animOut() {
+    clearT(); S.fading = true;
+    body().remove('pk3d-done', 'pk3d-show', 'pk3d');
+    body().add('pk3d-out');
+    S.camAnim = { dir: 'out', t0: performance.now(), ms: 900 };
+    later(() => { body().remove('pk3d-out'); S.fading = false; S.camAnim = null; }, 950);
+  }
   function ensure() {
     if (S || loading) return loading;
-    loading = import(THREE_URL).then(THREE => { build(THREE); apply(); if (lastV) { resize(); sync(lastV); } })
-      .catch(() => { on = false; apply(); loading = null; const t = document.getElementById('toast'); if (t) { t.textContent = 'Не вдалося завантажити 3D — лишаємо звичайний стіл'; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3500); } });
+    loading = import(THREE_URL).then(THREE => { build(THREE); if (!on) return; if (lastV) { resize(); sync(lastV); } if (wantAnim) animIn(); else showNow(); wantAnim = false; })
+      .catch(() => { on = false; setBtn(); loading = null; const t = document.getElementById('toast'); if (t) { t.textContent = 'Не вдалося завантажити 3D — лишаємо звичайний стіл'; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3500); } });
     return loading;
   }
 
@@ -468,8 +540,9 @@
     set(v) {
       on = !!v;
       try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* */ }
-      apply();
-      if (on) { ensure(); if (S) { resize(); if (lastV) sync(lastV); } }
+      setBtn();
+      if (on) { if (S) animIn(); else { wantAnim = true; ensure(); } }
+      else if (S && (body().contains('pk3d') || body().contains('pk3d-out'))) animOut();
     },
     toggle() { this.set(!on); },
     get _s() { return S; },
@@ -477,7 +550,6 @@
       lastV = v; lastX = x || {};
       if (!on) return;
       if (!S) { ensure(); return; }
-      apply();
       sync(v);
     },
     reset() {   // нова гра / інша кімната — прибрати все зі столу
@@ -488,6 +560,6 @@
       S.tweens.length = 0; S.seen = 0; lastV = null;
     },
   };
-  apply();
-  if (on) document.addEventListener('DOMContentLoaded', () => { apply(); });
+  setBtn();
+  document.addEventListener('DOMContentLoaded', setBtn);
 })();

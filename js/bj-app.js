@@ -45,8 +45,7 @@
     if (c.hidden) { d.className = 'back' + (extra ? ' ' + extra : ''); d.dataset.cid = c.id; return d; }
     const face = 'JQKA'.includes(c.r), red = c.s === 'H' || c.s === 'D', lbl = E.RANK_LABEL[c.r] || c.r, sym = E.SUIT_SYM[c.s];
     d.className = 'card' + (red ? ' red' : '') + (face ? ' pic' : '') + (extra ? ' ' + extra : '');
-    d.innerHTML = (face ? `<img class="c-img" src="img/cards/${c.r}${c.s}.png" alt="" draggable="false">` : `<span class="c-mid">${sym}</span>`)
-      + `<span class="c-tl">${lbl}<br>${sym}</span><span class="c-br">${lbl}<br>${sym}</span><span class="c-pip">${sym}</span>`;
+    d.innerHTML = CardFace.inner(c, lbl, sym);   // js/cards.js — спільний вигляд карти
     d.dataset.cid = c.id;
     return d;
   }

@@ -44,8 +44,7 @@
     if (c.hidden) { d.className = 'back' + (extra ? ' ' + extra : ''); d.dataset.cid = c.id; return d; }
     const face = 'JQKA'.includes(c.r), red = c.s === 'H' || c.s === 'D', lbl = E.RANK_LABEL[c.r] || c.r, sym = E.SUIT_SYM[c.s];
     d.className = 'card' + (red ? ' red' : '') + (face ? ' pic' : '') + (extra ? ' ' + extra : '');
-    d.innerHTML = (face ? `<img class="c-img" src="img/cards/${c.r}${c.s}.png" alt="" draggable="false">` : `<span class="c-mid">${sym}</span>`)
-      + `<span class="c-tl">${lbl}<br>${sym}</span><span class="c-br">${lbl}<br>${sym}</span><span class="c-pip">${sym}</span>`;
+    d.innerHTML = CardFace.inner(c, lbl, sym);   // js/cards.js — спільний вигляд карти
     if (c.id) d.dataset.cid = c.id;
     return d;
   }
@@ -805,7 +804,7 @@
   function geometry(v) {
     const box = $('#pk-table'), W = box.clientWidth || innerWidth, Hh = box.clientHeight || innerHeight * 0.6;
     const phone = W < 600, n = v.players.length;
-    const sw = phone ? (n > 6 ? 70 : 84) : 128, sh = phone ? 80 : 120;
+    const sw = phone ? (n > 10 ? 60 : n > 6 ? 70 : 84) : (n > 10 ? 110 : 128), sh = phone ? 80 : 120;   // до 12 гравців
     // я внизу — карти більші, тож знизу місця треба більше
     const meH = v.seat >= 0 ? meCW(phone) * 1.42 + (phone ? 44 : 58) : sh;
     const top = sh / 2 + 2, bottom = Hh - meH / 2 - (phone ? 6 : 10);
@@ -858,7 +857,7 @@
     const p = v.players[i], me = i === v.seat, turn = v.phase === 'play' && v.turn === i;
     const seat = v.seats && v.seats[i], off = seat && !seat.online && seat.kind !== 'bot';
     const gone = p.out || p.left || p.broke;
-    const cw = me ? meCW(G.phone) : (G.phone ? 32 : 50);
+    const many = v.players.length > 10, cw = me ? meCW(G.phone) : (G.phone ? (many ? 26 : 32) : (many ? 38 : 50));   // 11–12 гравців — карти суперників менші, щоб місця не налазили
     const holeCls = c => W.show && !p.folded && v.win.hands[i] ? (W.bestIds.has(c.id) && W.winners.has(i) ? 'best' : 'dim') : '';
     const hole = p.hole.length && !gone ? `<div class="pk-hole${p.folded && !p.shown ? ' folded' : ''}" style="--cw:${cw}px">${p.hole.map((c, n) => cardHTML(c, holeCls(c), `--n:${n}`)).join('')}</div>` : '<div class="pk-hole empty"></div>';
     const tag = W.show && v.win.hands[i] && !p.folded ? `<span class="pk-hand ${W.winners.has(i) ? 'win' : ''}">${esc(shortName(v.win.hands[i].name))}</span>`

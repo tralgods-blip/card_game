@@ -45,8 +45,7 @@
       d.innerHTML = '<img class="c-img" src="img/cards/XX.png" alt="Джокер" draggable="false">';
     } else {
       d.className = 'card pic' + (isRed(c.s) ? ' red' : '') + (extra ? ' ' + extra : '');
-      d.innerHTML = `<img class="c-img" src="img/cards/${c.r}${c.s}.png" alt="" draggable="false">`
-        + `<span class="c-tl">${{ J: 'В', Q: 'Д', K: 'К', A: 'Т' }[c.r] || c.r}<br>${E.SUIT_SYM[c.s]}</span><span class="c-pip">${E.SUIT_SYM[c.s]}</span>`;
+      d.innerHTML = CardFace.inner(c, { J: 'В', Q: 'Д', K: 'К', A: 'Т' }[c.r] || c.r, E.SUIT_SYM[c.s]);   // js/cards.js
     }
     d.dataset.id = c.id;
     return d;
