@@ -848,7 +848,9 @@
     const por = room.height > room.width * 1.05;
     const pw = innerWidth <= 700 ? 72 : 104;
     const cx = room.width / 2, cy = room.height * .5;
-    const rx = Math.max(60, room.width / 2 - pw * .62), ry = Math.max(60, room.height / 2 - (pw <= 72 ? 100 : 130));
+    // top player must clear the lamp shade (css: height 8% + ~14px shade) + half card height + 15px gap
+    const minTop = pw <= 72 ? Math.max(100, room.height * 0.08 + 69) : Math.max(130, room.height * 0.08 + 84);
+    const rx = Math.max(60, room.width / 2 - pw * .62), ry = Math.max(60, room.height / 2 - minTop);
     const tbl = $('#room .table');
     tbl.style.width = (rx * 2 * (por ? .72 : .78)) + 'px';
     tbl.style.aspectRatio = por ? (rx / ry).toFixed(3) : Math.min(2.4, rx / ry * 1.02).toFixed(3);
