@@ -301,6 +301,7 @@ body.is-host .client-only { display: none !important; }
 #hand.many .card:first-child { margin-left: 0; }
 #hand .card.ok { cursor: pointer; }
 #hand .card.ok:hover { transform: translateY(-8px); }
+@media (hover: hover) and (pointer: fine) { #hand .card:not(.ok):hover, .pk-seat.me .pk-hole > .card:hover, .spot.me .card:hover { translate: 0 -5px; } #hand .card, .pk-seat.me .pk-hole > .card, .spot.me .card { transition: transform .12s, box-shadow .12s, filter .12s, translate .15s; } }
 #hand.active .card:not(.ok):not(.sel) { filter: brightness(.42) saturate(.6); }
 #hand .card.drawn { box-shadow: 0 0 0 2px #7fd3ff, 0 0 14px rgba(127, 211, 255, .7); }
 #hand .card.cover-me { box-shadow: 0 0 0 3px #ffd54a, 0 0 18px 4px rgba(255, 213, 74, .85); animation: coverGlow 1.3s ease-in-out infinite; }
@@ -883,3 +884,7 @@ body.hand-covered #hand .card::after, body.hand-covered .pk-seat.me .pk-hole .ca
   background: var(--back) !important; border: 2px solid #fff; animation: none !important; transform: none !important; opacity: 1 !important; }
 body.hand-covered #hand .card.ok, body.hand-covered #hand .card.sel { box-shadow: 0 1px 3px rgba(0, 0, 0, .4) !important; }
 body.hand-covered #hand .card { transform: none !important; }
+/* Блек Джек: перед перевертанням закрита карта дилера ще показує сорочку */
+.card.flip-cover::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; border: 3px solid #fff; background: var(--back); }
+.sp-hand.busted .card { filter: brightness(.45) grayscale(.6); translate: -5px 10px; rotate: -5deg; }
+.d-cards.busted .card { filter: brightness(.45) grayscale(.6); translate: -5px -8px; rotate: 5deg; }

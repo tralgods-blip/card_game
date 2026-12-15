@@ -605,7 +605,7 @@
     App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
     if (v && v.seat >= 0 && v.turn === v.seat && v.phase === 'play') {
       const key = v.round + ':' + v.turnNo;
-      if (App.dingKey !== key) { App.dingKey = key; sfx.ding(); }
+      if (App.dingKey !== key) { App.dingKey = key; sfx.ding(); setTimeout(() => window.Anim && Anim.bump('#hand .card'), 80); }
     }
     keepAwake(true);
   }
@@ -1143,12 +1143,12 @@ ${rd}
           res.innerHTML = `<div class="bang-word">БАХ!</div><div>${mine ? 'Ви вибуваєте' : `${esc(p.name)} вибуває`}</div>`;
           sfx.bang();
           anim(g3, [{ transform: REST }, { transform: 'rotateY(-22deg) rotateX(8deg) rotateZ(-16deg) translate(-7%, -3%)', offset: .18 }, { transform: REST }], { duration: 650, easing: 'ease-out', fill: 'forwards' });
-          document.body.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-10px,6px)' }, { transform: 'translate(9px,-7px)' },
-            { transform: 'translate(-6px,-3px)' }, { transform: 'translate(4px,4px)' }, { transform: 'translate(0,0)' }], { duration: 480 });
+          if (window.Anim) Anim.shake(document.body, 750, 16);   // постріл — екран сильно трясе
         } else {
           o.classList.add('click');
           res.innerHTML = `<div class="click-word">клац…</div><div>порожньо — ${mine ? 'ви живі' : `${esc(p.name)} живий`} (${e.shots}/${E.CHAMBERS})</div>`;
           sfx.click();
+          if (window.Anim) Anim.shake(o.querySelector('.gun-box'), 260, 4);   // клац — коротко сіпається
         }
       });
       at(8000 + X, () => { o.classList.add('out'); setTimeout(() => o.remove(), 500); });

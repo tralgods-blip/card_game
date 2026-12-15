@@ -679,7 +679,7 @@
     App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
     if (v && v.seat >= 0 && v.phase === 'play' && v.turn === v.seat) {
       const key = v.hand + ':' + v.turnNo;
-      if (App.dingKey !== key) { App.dingKey = key; sfx.ding(); }
+      if (App.dingKey !== key) { App.dingKey = key; sfx.ding(); setTimeout(() => { if (window.Anim) Anim.bump('.pk-seat.me .pk-hole > .card'); if (window.Poker3D && Poker3D.on) Poker3D.bump(); }, 80); }
     }
     keepAwake(true);
   }
@@ -863,6 +863,13 @@
       }
     });
     $('#pk-seats').innerHTML = html.join('');
+    // кнопка дилера котиться до наступного гравця (а не стрибає)
+    const db = $('#pk-seats .pk-dbtn');
+    if (db) {
+      const x = parseFloat(db.style.left), y = parseFloat(db.style.top), was = App.dbtn;
+      if (was && was.seat !== v.button && db.animate) db.animate([{ translate: `${was.x - x}px ${was.y - y}px`, rotate: '-360deg' }, { translate: '0 0', rotate: '0deg' }], { duration: 800, easing: 'cubic-bezier(.3,.7,.3,1)' });
+      App.dbtn = { x, y, seat: v.button };
+    }
   }
   function seatHTML(v, i, x, y, G, W) {
     const p = v.players[i], me = i === v.seat, turn = v.phase === 'play' && v.turn === i;

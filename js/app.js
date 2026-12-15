@@ -1174,7 +1174,7 @@
     // дзинь — коли настав мій хід (один раз на хід)
     if (v && v.seat >= 0 && v.turn === v.seat && LIVE.includes(v.phase)) {
       const key = v.round + ':' + v.turnNo;
-      if (App.dingKey !== key) { App.dingKey = key; ding(); }
+      if (App.dingKey !== key) { App.dingKey = key; ding(); setTimeout(() => window.Anim && Anim.bump('#hand .card'), 80); }
     }
     tickTimer();
   }

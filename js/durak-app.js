@@ -689,7 +689,7 @@
     App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
     App.partyDeadline = v && v.partyLeft != null ? Date.now() + v.partyLeft : 0;
     const k = myTurnKey(v);
-    if (k && App.dingKey !== k && !(prev && myTurnKey(prev) && v.wait.kind === 'defend')) sfx.ding();   // відбиваюсь далі — не дзвонимо на кожну підкинуту
+    if (k && App.dingKey !== k && !(prev && myTurnKey(prev) && v.wait.kind === 'defend')) { sfx.ding(); setTimeout(() => window.Anim && Anim.bump('#hand .card'), 80); }   // відбиваюсь далі — не дзвонимо на кожну підкинуту
     if (k) App.dingKey = k;
     keepAwake(true);
   }
@@ -1096,15 +1096,30 @@
         const to = e.kind === 'took' ? seatRect(v, e.seat) : $('#bito .bt-stack').getBoundingClientRect();
         if (!to) continue;
         let k = 0;
-        e.cards.forEach(c => {
-          const p = prevTable.get(c.id);
-          if (!p) return;
+        const ps = e.cards.map(c => prevTable.get(c.id)).filter(Boolean);
+        if (!ps.length) continue;
+        // центр стола (де лежали карти) і центр цілі
+        const fx = ps.reduce((t, p) => t + p.r.left + p.r.width / 2, 0) / ps.length, fy = ps.reduce((t, p) => t + p.r.top + p.r.height / 2, 0) / ps.length;
+        const tx = to.left + to.width / 2, ty = to.top + to.height / 2;
+        ps.forEach(p => {
           const holder = document.createElement('div'); holder.innerHTML = p.html;
           const f = holder.firstElementChild;
-          const tgt = e.kind === 'took' ? shrink(to, .5) : to;
-          const dst = { left: tgt.left + tgt.width / 2 - p.r.width / 2, top: tgt.top + tgt.height / 2 - p.r.height / 2, width: p.r.width, height: p.r.height };
-          const a = fly(f, p.r, dst, k++ * 40, 480, e.kind === 'bito' ? 25 : -8);
-          a.effect.setKeyframes([{ transform: 'none', opacity: 1 }, { transform: `translate(${dst.left - p.r.left}px, ${dst.top - p.r.top}px) rotate(${e.kind === 'bito' ? 30 : 0}deg) scale(${e.kind === 'took' ? .45 : .8})`, opacity: e.kind === 'took' ? .3 : .6 }]);
+          const cx = p.r.left + p.r.width / 2, cy = p.r.top + p.r.height / 2;
+          if (e.kind === 'took') {
+            // беру: увесь стіл одним блоком — піднімається і їде в руку, стискаючись
+            const sc = .4, dx = tx + (cx - fx) * sc - cx, dy = ty + (cy - fy) * sc - cy;
+            const a = fly(f, p.r, p.r, 0, 620, 0);
+            a.effect.setKeyframes([{ transform: 'none', opacity: 1 }, { transform: `translate(${(fx - cx) * .04}px, ${(fy - cy) * .04 - 10}px) scale(1.06)`, opacity: 1, offset: .22 },
+              { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, opacity: .35 }]);
+            a.effect.updateTiming({ easing: 'cubic-bezier(.45,.05,.3,1)' });
+          } else {
+            // бито: карти збираються в купку посередині і з розворотом з'їжджають у скид
+            const gx = fx - cx + (Math.random() - .5) * 8, gy = fy - cy + (Math.random() - .5) * 8, rot = (Math.random() < .5 ? -1 : 1) * (160 + Math.random() * 60);
+            const a = fly(f, p.r, p.r, k++ * 30, 760, 0);
+            a.effect.setKeyframes([{ transform: 'none', opacity: 1 }, { transform: `translate(${gx}px, ${gy}px) rotate(${(Math.random() - .5) * 20}deg)`, opacity: 1, offset: .38 },
+              { transform: `translate(${tx - cx}px, ${ty - cy}px) rotate(${rot}deg) scale(.55)`, opacity: .2 }]);
+            a.effect.updateTiming({ easing: 'cubic-bezier(.4,0,.3,1)' });
+          }
         });
         sound = e.kind === 'took' ? 'take' : 'bito';
       } else if (e.kind === 'deal') {

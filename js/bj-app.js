@@ -677,7 +677,7 @@
     if (me && me.bet != null) App.pendingBet = 0;
     if (v && v.seat >= 0 && v.phase === 'play' && v.turn === v.seat) {
       const key = v.round + ':' + v.turnNo;
-      if (App.dingKey !== key) { App.dingKey = key; sfx.ding(); }
+      if (App.dingKey !== key) { App.dingKey = key; sfx.ding(); setTimeout(() => window.Anim && Anim.bump('.spot.me .card'), 80); }
     }
     keepAwake(true);
   }
@@ -872,7 +872,7 @@
     const val = !d.cards.length ? '' : d.revealed ? valText(d.cards) : vis.length ? `${valText(vis)} + ?` : '';
     const tot = d.revealed ? E.handValue(d.cards).total : 0;
     $('#bj-dealer').innerHTML = `<div class="d-name">${name}</div>
-      <div class="d-cards" style="--N:${Math.max(1, d.cards.length)}">${d.cards.map((c, n) => cardHTML(c, '', `--n:${n}`)).join('')}</div>
+      <div class="d-cards${tot > 21 ? ' busted' : ''}" style="--N:${Math.max(1, d.cards.length)}">${d.cards.map((c, n) => cardHTML(c, '', `--n:${n}`)).join('')}</div>
       <div class="d-val ${val ? '' : 'hidden'} ${tot > 21 ? 'bust' : ''}">${val}</div>`;
   }
   function renderShoe(v) {
@@ -944,7 +944,7 @@
     } else bet = stackHTML(h.bet);
     const tag = settle ? `<span class="sp-res ${RES[h.res][1]}" style="--d:${d}ms">${RES[h.res][0]}${h.net ? ' ' + sgn(h.net) : ''}${h.cut ? '*' : ''}</span>`
       : tot > 21 ? '<span class="sp-res bad">ПЕРЕБІР</span>' : h.res === 'surrender' ? '<span class="sp-res gray">ЗДАВСЯ</span>' : bj ? '<span class="sp-res gold">БЛЕК ДЖЕК</span>' : '';
-    return `<div class="sp-hand${act ? ' act' : ''}" data-h="${k}">
+    return `<div class="sp-hand${act ? ' act' : ''}${tot > 21 ? ' busted' : ''}" data-h="${k}">
       <div class="hc-cards" style="--N:${h.cards.length}">${h.cards.map((c, n) => cardHTML(c, '', `--n:${n}`)).join('')}
         <span class="val ${valCls}">${bj ? 'BJ' : valText(h.cards)}</span>${h.doubled ? '<span class="x2">×2</span>' : ''}</div>
       ${tag}
@@ -1073,9 +1073,17 @@
       else if (now < rec.t0 + rec.delay + FLY_MS) fly(el, rec);
       // закрита карта дилера відкрилась — перевертаємо
       if (back) App.hidden.add(id);
-      else if (App.hidden.has(id)) { App.hidden.delete(id); if (App.animReady) { App.flipAt.set(id, now + Math.max(0, App.queueEnd - now)); sfxAt(sfx.flip, App.flipAt.get(id) - now); } }
+      else if (App.hidden.has(id)) { App.hidden.delete(id); if (App.animReady) { App.flipAt.set(id, now + Math.max(0, App.queueEnd - now) + 550); sfxAt(sfx.flip, App.flipAt.get(id) + 380 - now); } }
+      // закрита карта дилера: пауза — дилер підгинає її край (сорочкою), нахил — і повільно перевертає
       const fa = App.flipAt.get(id);
-      if (fa != null && !back && now < fa + 420) el.animate([{ transform: 'rotateY(90deg) scale(1.08)' }, { transform: 'none' }], { duration: 420, delay: fa - now, easing: 'cubic-bezier(.3,.8,.3,1.2)', fill: 'backwards' });
+      if (fa != null && !back && now < fa + 900) {
+        el.classList.add('flip-cover');
+        const an = el.animate([{ transform: 'none' }, { transform: 'translateY(-8px) rotate(-7deg) rotateX(18deg)', offset: .35 },
+          { transform: 'translateY(-12px) rotate(-5deg) rotateY(90deg) scale(1.1)', offset: .55 }, { transform: 'none' }],
+          { duration: 900, delay: Math.max(0, fa - now), easing: 'ease-in-out', fill: 'backwards' });
+        setTimeout(() => el.classList.remove('flip-cover'), Math.max(0, fa - now) + 495);
+        an.finished.then(() => el.classList.remove('flip-cover'), () => el.classList.remove('flip-cover'));
+      }
     });
     fresh.sort((a, b) => (+cardO(a) || 0) - (+cardO(b) || 0));
     const base = Math.max(0, (App.queueEnd || 0) - now);
@@ -1095,6 +1103,11 @@
     for (const c of v.dealer.cards) if (c.id === id) return c.o;
     for (const p of v.players) for (const h of p.hands) for (const c of h.cards) if (c.id === id) return c.o;
     return 0;
+  }
+  // перебір: від звичайного вигляду до «темні й відсунуті» (кінцевий стан — CSS .busted)
+  function bustAnim(sel, ms) {
+    document.querySelectorAll(sel).forEach((c, k) => c.animate([{ translate: '0 0', rotate: '0deg', filter: 'none' }, { translate: getComputedStyle(c).translate, rotate: getComputedStyle(c).rotate, filter: getComputedStyle(c).filter }],
+      { duration: 650, delay: Math.max(0, ms) + k * 50, easing: 'ease-out', fill: 'backwards' }));
   }
   function sfxAt(f, ms) { if (ms <= 20) f(); else setTimeout(f, ms); }
   function bubble(el, text, cls, ms) {
@@ -1137,9 +1150,12 @@
       if (e.kind === 'bet' && e.seat !== v.seat) sfx.chip();
       else if (e.kind === 'double' || e.kind === 'split') sfx.chip();
       else if (e.kind === 'bj') { bubble(ref(spotSel(e.seat)), 'БЛЕК ДЖЕК!', 'gold', at + 150); if (e.seat === v.seat) sfxAt(sfx.bj, at + 150); }
-      else if (e.kind === 'bust') { bubble(ref(spotSel(e.seat)), 'ПЕРЕБІР', '', at); if (e.seat === v.seat) sfxAt(sfx.bust, at); }
+      else if (e.kind === 'bust') {
+        bubble(ref(spotSel(e.seat)), 'ПЕРЕБІР', '', at); if (e.seat === v.seat) sfxAt(sfx.bust, at);
+        bustAnim(spotSel(e.seat) + ' .sp-hand.busted .card', at + 250);   // карти темніють і з'їжджають убік (стан тримає клас .busted)
+      }
       else if (e.kind === 'surrender') bubble(ref(spotSel(e.seat)), 'ЗДАВСЯ', 'gray', 0);
-      else if (e.kind === 'dbust') bubble(ref('#bj-dealer .d-cards'), 'ДИЛЕР ПЕРЕБРАВ', 'good', at);
+      else if (e.kind === 'dbust') { bubble(ref('#bj-dealer .d-cards'), 'ДИЛЕР ПЕРЕБРАВ', 'good', at); bustAnim('#bj-dealer .d-cards.busted .card', at + 250); }
       else if (e.kind === 'dealerbj') bubble(ref('#bj-dealer .d-cards'), 'БЛЕК ДЖЕК У ДИЛЕРА', '', at + 300);
       else if (e.kind === 'shuffle') toast('🔀 Новий шуз — карти перетасовано');
       else if (e.kind === 'broke') toast(`💀 ${v.players[e.seat].name} — фішки скінчились`, 3500);

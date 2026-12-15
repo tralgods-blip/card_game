@@ -38,7 +38,7 @@
     const rim = new THREE.DirectionalLight(0x88b0ff, 0.35); rim.position.set(-8, 6, -6); scene.add(rim);
 
     const s = { THREE, arena, canvas, over, renderer, scene, camera, ANISO, table: null, RX: 6.2, RZ: 3.5, portrait: null,
-      cards: new Map(), bets: new Map(), pot: { g: null, amount: 0, paid: false }, tweens: [], plates: [], seen: 0, coveredWas: null, W: 0, H: 0 };
+      cards: new Map(), bets: new Map(), fx: [], allinSeen: new Set(), gainSeen: new Set(), pot: { g: null, amount: 0, paid: false }, tweens: [], plates: [], seen: 0, coveredWas: null, W: 0, H: 0 };
     S = s;
     s.canvasTex = (w, h, draw) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -149,6 +149,62 @@
     const rec = { obj, faceMat, known: null, key: null, mucked: false };
     s.cards.set(id, rec);
     return rec;
+  }
+
+  // ---------- фішки по одній ----------
+  // стос уже стоїть на місці; кожна фішка прилітає з точки from (світові координати) по черзі
+  function chipsIn(st, from, base) {
+    const k = st.scale.x || 1;
+    st.children.forEach((c, j) => {
+      const L = c.position.clone();
+      c.position.copy(from.clone().sub(st.position).divideScalar(k).add(new S.THREE.Vector3(0, L.y, 0)));
+      tween(c, { pos: L }, 340, { delay: base + j * 45, arc: .35 / k });
+    });
+  }
+  // фішки стосу розлітаються по одній до цілей (кілька переможців — по черзі)
+  function chipsOut(st, targets) {
+    const k = st.scale.x || 1, last = st.children.length - 1;
+    st.children.slice().reverse().forEach((c, j) => {
+      const t = targets[j % targets.length], jit = new S.THREE.Vector3((Math.random() - .5) * .5, 0, (Math.random() - .5) * .5);
+      const L = t.clone().add(jit).sub(st.position).divideScalar(k); L.y = c.position.y * .3 + .03;
+      tween(c, { pos: L }, 620, { delay: j * 55, arc: .9 / k, done: j === last ? () => setTimeout(() => S.scene.remove(st), 1300) : null });
+    });
+  }
+  // ва-банк: золоте кільце розходиться від стосу
+  function shock(at) {
+    const { THREE } = S, m = new THREE.Mesh(new THREE.RingGeometry(.3, .42, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffc94d, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.copy(at).setY(.03); S.scene.add(m);
+    S.fx.push({ t0: performance.now(), ms: 750, step: k => { m.scale.setScalar(1 + k * 5); m.material.opacity = .9 * (1 - k); }, done: () => { S.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } });
+  }
+  function runFx(now) {
+    for (let i = S.fx.length - 1; i >= 0; i--) { const f = S.fx[i], k = Math.min(1, (now - f.t0) / f.ms); f.step(k); if (k >= 1) { S.fx.splice(i, 1); f.done && f.done(); } }
+  }
+  // «+сума» над табличкою переможця
+  function gain(k, n, me, text) {
+    const q = plateScreen(k, n, me), d = document.createElement('div');
+    d.className = 'p3-gain'; d.textContent = text; d.style.left = q.x + 'px'; d.style.top = (q.y - 24) + 'px';
+    S.over.append(d); setTimeout(() => d.remove(), 2300);
+  }
+  // кнопка дилера — шайба на столі; на новій роздачі котиться до наступного гравця
+  function dealerPuck(v, kOf, n) {
+    const s = S, { THREE } = s;
+    if (!s.puck) {
+      const top = s.canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#f4f1e8'; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill(); x.strokeStyle = '#b9b3a3'; x.lineWidth = 6; x.beginPath(); x.arc(64, 64, 50, 0, 7); x.stroke(); x.fillStyle = '#1b1b1f'; x.font = '900 66px Arial Black, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('D', 64, 68); });
+      const side = new THREE.MeshStandardMaterial({ color: 0xe8e3d6, roughness: .5 });
+      s.puck = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .07, 40), [side, new THREE.MeshStandardMaterial({ map: top, roughness: .45 }), side]);
+      s.puck.castShadow = true; s.puck.visible = false; s.scene.add(s.puck);
+    }
+    const on = v.phase !== 'matchOver' && v.button >= 0 && kOf[v.button] != null;
+    s.puck.visible = on;
+    if (!on) return;
+    const a = ang(kOf[v.button], n), side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+    const to = oval(a, v.button === v.seat ? .5 : .62).addScaledVector(side, v.button === v.seat ? -1.5 : .7).setY(.035);
+    const key = to.toArray().map(x => x.toFixed(2)).join();
+    if (s.puckKey === key) return;
+    const first = s.puckKey == null; s.puckKey = key;
+    if (first || s.snap) { s.puck.position.copy(to); return; }
+    tween(s.puck, { pos: to, rot: { x: 0, y: s.puck.rotation.y + Math.PI * 2, z: 0 } }, 800, { arc: .12 });
   }
 
   // ---------- підсвітка того, хто ходить: тепла пляма світла на сукні біля його місця ----------
@@ -364,6 +420,7 @@
     // черга роздачі, як за справжнім столом: по одній карті кожному, починаючи зліва від кнопки, два кола
     const dealt = [];
     for (let j = 1; j <= n; j++) { const i = (v.button + j) % n, q = v.players[i]; if (q && q.inHand && q.hole.length && !q.out && !q.left) dealt.push(i); }
+    const revealers = dealt.filter(i => i !== v.seat && v.players[i].hole.length && !v.players[i].hole[0].hidden);
     v.players.forEach((p, i) => {
       if (!p.inHand || !p.hole.length || p.out || p.left) return;
       const a = ang(kOf[i], n), me = i === v.seat;
@@ -382,7 +439,7 @@
           pos = base.add(sd).setY(.01 + k * .004);
           rot = { x: 0, y: Math.PI / 2 - a + (k - .5) * .15, z: c.hidden ? Math.PI : 0 };
         }
-        want.set(c.id, { c, pos, rot, sc, mine: me && !p.folded, deal: k * dealt.length + Math.max(0, dealt.indexOf(i)) });
+        want.set(c.id, { c, pos, rot, sc, mine: me && !p.folded, deal: k * dealt.length + Math.max(0, dealt.indexOf(i)), rev: me ? null : Math.max(0, revealers.indexOf(i)) });
       });
     });
     // спільні карти: на широкому столі — рядком; на вертикальному (телефон) — 3 + 2, зате великі
@@ -393,7 +450,7 @@
       return new THREE.Vector3((row ? k - 3.5 : k - 1) * (CW * bk + .12), .01, s.RZ * .04 + (row ? dz : -dz));
     };
     v.board.concat(rest).forEach((c, k) => {
-      want.set(c.id, { c, pos: boardAt(k), rot: { x: 0, y: 0, z: 0 }, sc: bk, ghost: k >= v.board.length });
+      want.set(c.id, { c, pos: boardAt(k), rot: { x: 0, y: 0, z: 0 }, sc: bk, ghost: k >= v.board.length, slow: v.runout && k === 4 && k < v.board.length });
     });
     const W = v.phase === 'handOver' && v.win;
     let boardN = 0;
@@ -413,7 +470,19 @@
       rec.obj.scale.setScalar(w.sc);
       rec.obj.children.forEach(m => { m.castShadow = !w.mine; });
       if (s.snap) { s.tweens = s.tweens.filter(t => t.obj !== rec.obj); rec.obj.position.copy(w.pos); rec.obj.rotation.set(w.rot.x, w.rot.y, w.rot.z); return; }
-      if (!fresh) { tween(rec.obj, { pos: w.pos, rot: w.rot }, 450, { arc: .2 }); return; }
+      if (!fresh) {
+        // вскриття: суперники відкривають карти по черзі (як за столом), а не всі разом
+        const opening = w.rev != null && Math.abs(rec.obj.rotation.z) > 1.5 && w.rot.z === 0;
+        if (opening) tween(rec.obj, { pos: w.pos, rot: w.rot }, 520, { arc: .35, delay: w.rev * 650 });
+        else tween(rec.obj, { pos: w.pos, rot: w.rot }, 450, { arc: .2 });
+        return;
+      }
+      // ранаут (усі в ва-банку): остання карта лягає сорочкою і повільно, з паузою, перевертається
+      if (w.slow) {
+        const down = { x: 0, y: w.rot.y, z: Math.PI };
+        tween(rec.obj, { pos: w.pos, rot: down }, 520, { delay: 120, arc: .4, done: () => setTimeout(() => { if (rec.key === key) tween(rec.obj, { pos: w.pos, rot: w.rot }, 1000, { arc: .7 }); }, 550) });
+        return;
+      }
       // роздача: карта ковзає від дилера низькою дугою, крутячись; спільні — по черзі й перевертаються в польоті
       const hole = w.deal != null, delay = hole ? w.deal * 130 : 120 + boardN++ * 170;
       rec.obj.rotation.y = w.rot.y + (Math.random() < .5 ? -1 : 1) * (2.2 + Math.random());
@@ -441,11 +510,18 @@
       const b = s.bets.get(i), amt = p.bet;
       if ((b ? b.amount : 0) === amt) return;
       if (amt > 0) {
-        const st = makeStack(s, amt, many);
-        st.position.copy(b ? b.g.position : oval(ang(kOf[i], n), 1).setY(.25));
+        // фішки летять від гравця по одній, із цокотом; ва-банк — одним широким поштовхом і спалахом
+        const st = makeStack(s, amt, many), to = betAt(i), allin = p.allin && !s.allinSeen.has(v.hand + ':' + i);
         if (b) s.scene.remove(b.g);
-        tween(st, { pos: betAt(i) }, 380, { arc: .3 });
-        s.bets.set(i, { g: st, amount: amt, at: betAt(i) });
+        st.position.copy(to);
+        if (s.snap) { /* одразу на місці */ }
+        else if (allin) {
+          s.allinSeen.add(v.hand + ':' + i);
+          st.position.copy(oval(ang(kOf[i], n), .95).setY(.05));
+          tween(st, { pos: to }, 650, { arc: .08 });
+          setTimeout(() => shock(to), 600);
+        } else chipsIn(st, b ? b.g.position.clone() : oval(ang(kOf[i], n), 1).setY(.25), b ? 0 : 0);
+        s.bets.set(i, { g: st, amount: amt, at: to });
       } else if (b) {
         s.bets.delete(i);
         tween(b.g, { pos: s.POT }, 450, { arc: .25, done: () => s.scene.remove(b.g) });
@@ -467,11 +543,15 @@
       s.pot.paid = true;
       const ws = [...new Set(W.pots.flatMap(p => p.winners))], st = s.pot.g;
       s.pot.g = null; s.pot.amount = 0;
-      if (ws.length && kOf[ws[0]] != null) setTimeout(() => tween(st, { pos: oval(ang(kOf[ws[0]], n), .86).setY(.1) }, 700, { arc: .6, done: () => setTimeout(() => s.scene.remove(st), 1200) }), 600);
+      const wk = ws.filter(w => kOf[w] != null);
+      if (wk.length) setTimeout(() => chipsOut(st, wk.map(w => oval(ang(kOf[w], n), w === v.seat ? .7 : .84))), 600);
       else s.scene.remove(st);
+      // табличка переможця спалахує, над нею випливає «+сума»
+      if (!s.gainSeen.has(v.hand)) { s.gainSeen.add(v.hand); wk.forEach(w => { const pl = v.players[w]; if (pl.net > 0) setTimeout(() => gain(kOf[w], n, w === v.seat, '+' + fmt(pl.net)), 900); }); }
     }
     if (v.phase !== 'handOver') s.pot.paid = false;
     s.potText = potNow > 0 ? potNow : W ? W.pots.reduce((t, p) => t + p.amount, 0) : 0;
+    dealerPuck(v, kOf, n);
     labels(v);
     s.turnAt = v.phase === 'play' && v.turn >= 0 && kOf[v.turn] != null ? oval(ang(kOf[v.turn], n), v.turn === v.seat ? .6 : .7) : null;
     plates(v, ord, kOf);
@@ -528,7 +608,7 @@
     ord.forEach((i, k) => {
       const p = v.players[i], d = s.plates[k], me = i === v.seat, seat = v.seats && v.seats[i];
       const turn = v.phase === 'play' && v.turn === i, off = seat && !seat.online && seat.kind !== 'bot';
-      const pos = p.inHand && v.phase !== 'matchOver' ? (i === v.button ? '<i class="p3-d">D</i>' : '') + (i === v.sbSeat ? '<i class="p3-pos">МБ</i>' : i === v.bbSeat ? '<i class="p3-pos">ВБ</i>' : '') : '';
+      const pos = p.inHand && v.phase !== 'matchOver' ? (i === v.sbSeat ? '<i class="p3-pos">МБ</i>' : i === v.bbSeat ? '<i class="p3-pos">ВБ</i>' : '') : '';
       const hand = W && W.showdown && W.hands[i] && !p.folded ? `<div class="p3-hand${winners.has(i) ? ' win' : ''}">${esc(W.hands[i].name)}</div>`
         : p.allin && p.inHand && !p.folded && v.phase !== 'handOver' ? '<div class="p3-hand ai">ВА-БАНК</div>' : '';
       const html = `${pos}<div class="nm" ${me ? '' : `style="color:${NICK[i % NICK.length]}"`}>${p.isBot ? '🤖 ' : ''}${p.out ? '💀 ' : p.left ? '🚪 ' : ''}${esc(p.name)}</div>`
@@ -579,6 +659,7 @@
     runTweens(now);   // не час кадру rAF: він буває раніший за performance.now() — анімації стояли
     camStep(now);
     glowStep(now);
+    runFx(now);
     if (lastV && document.body.classList.contains('hand-covered') !== S.coveredWas) sync(lastV);
     S.renderer.render(S.scene, S.camera);
     placeUi();
@@ -631,6 +712,18 @@
       else if (S && (body().contains('pk3d') || body().contains('pk3d-out'))) animOut();
     },
     toggle() { this.set(!on); },
+    // «мій хід»: мої карти коротко підстрибують
+    bump() {
+      if (!S || !lastV) return;
+      const p = lastV.players[lastV.seat];
+      if (!p || p.folded) return;
+      p.hole.forEach((c, k) => {
+        const rec = S.cards.get(c.id);
+        if (!rec || S.tweens.some(t => t.obj === rec.obj)) return;
+        const at = rec.obj.position.clone();
+        setTimeout(() => tween(rec.obj, { pos: at }, 520, { arc: .55 }), k * 70);
+      });
+    },
     get _s() { return S; },
     render(v, x) {
       lastV = v; lastX = x || {};
