@@ -19,12 +19,17 @@
     return best;
   }
 
+  // «Брідж» закінчує роздачу: усі додають очки з руки. Вигідно, коли в інших у руках (у середньому) більше, ніж у мене,
+  // і не тоді, коли я сам через це програю гру
   function wantBridge(v) {
     const my = E.handPoints(v.hand, v.fx);
+    const opp = v.players.map((p, i) => ({ p, i })).filter(x => x.i !== v.seat);
+    const me = v.players[v.seat];
+    const est = x => x.p.count * AVG_CARD;
+    if (me && v.limit && me.total + my >= v.limit && opp.every(x => x.p.total + est(x) < me.total + my)) return false;
     if (my === 0) return true;
-    const opp = v.players.filter((_, i) => i !== v.seat);
-    const minCount = Math.min(...opp.map(p => p.count));
-    return my <= minCount * AVG_CARD * 0.8;
+    const avg = opp.reduce((a, x) => a + est(x), 0) / Math.max(1, opp.length), minC = Math.min(...opp.map(x => x.p.count));
+    return my <= avg * 0.75 || my <= minC * AVG_CARD * 0.8;
   }
 
   // порядок карт: останньою кладемо ту, на масть якої в руці лишиться найбільше карт
@@ -43,17 +48,22 @@
     const n = order.length, r = order[0].r, last = order[n - 1];
     const ids = new Set(order.map(c => c.id));
     const rem = hand.filter(c => !ids.has(c.id));
-    let s = order.reduce((a, c) => a + E.cardPoints(c, v.fx), 0) + 4 * n;
+    const W = (root.BOT_W || {});
+    let s = order.reduce((a, c) => a + E.cardPoints(c, v.fx), 0) * (W.pts || 2) + 4 * n;   // дорогі карти скидаємо охочіше: у кінці роздачі в мене менше, ніж в інших (дуель з попереднім ботом: програє на ~20% рідше)
     s += 2 * rem.filter(c => c.s === last.s || c.r === 'J').length;
     if (!rem.length && r !== '6') s += 1000;
     switch (r) {
       case '6': s += rem.some(c => c.s === last.s || c.r === '6') ? 3 : -80; break;
-      case '7': s += 3 * n + (threat ? 12 : 0); break;
-      case '8': s += 8 * n + (threat ? 30 : 0); break;
-      case 'A': s += 5 * n + (threat ? 20 : 0); break;
-      case 'K': s += order.filter(c => c.s === 'S').length * (25 + (threat ? 30 : 0)); break;
+      case '7': case '8': case 'A': case 'K': break;
       case 'J': if (hasNonJack && rem.length > 2) s -= 30; break;
     }
+    // штрафні (беруть / пропуск — 7, 8, К♠, туз…): чим більше карт підуть іншим, тим краще — у них більше очок
+    const fx = E.normFx(v.fx);
+    order.forEach(c => {
+      const f = E.fxGroup(fx, c.r, c.s);
+      if (f.take) s += f.take * ((W.take ?? 4) + (threat ? 6 : 0));
+      if (f.skip) s += (W.skip ?? 3) + (threat ? 12 : 0);
+    });
     // шанс на «Брідж»
     const runN = v.run && v.run.r === r ? v.run.n + n : n;
     if (runN >= (v.bridgeNeed || 4)) s += wantBridge({ ...v, hand: rem }) ? 40 : 4;
@@ -86,7 +96,11 @@
     const next = v.players[((v.seat + (v.dir || 1)) % v.players.length + v.players.length) % v.players.length];
     switch (v.phase) {
       case 'suit': return { type: 'suit', suit: bestSuit(v.hand) };
-      case 'eight': return { type: 'eight', mode: next.count <= 3 ? 'one' : 'spread' };
+      // штраф одному — тому, хто майже вийшов або веде (найменше очок); інакше — по колу
+      case 'eight': {
+        const tot = v.players.filter((_, i) => i !== v.seat).map(p => p.total);
+        return { type: 'eight', mode: next.count <= 3 || next.total <= Math.min(...tot) ? 'one' : 'spread' };
+      }
       case 'bridge': return { type: 'bridge', call: wantBridge(v) };
       case 'play':
       case 'cover': {

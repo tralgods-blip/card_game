@@ -442,6 +442,9 @@
     const vis = on && $('#game') && !$('#game').classList.contains('hidden');
     S.canvas.style.display = S.over.style.display = vis ? '' : 'none';
     if (!vis) return;
+    // «сховати карти» (cover.js) лише міняє клас body — перекладаємо мою руку сорочкою догори / назад
+    const cov = document.body.classList.contains('hand-covered');
+    if (cov !== S.coveredWas) { S.coveredWas = cov; if (lastV) sync(lastV); }
     stepTweens(performance.now());
     stepDirRing(performance.now());
     S.renderer.render(S.scene, S.camera);

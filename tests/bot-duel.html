@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>duel</title></head>
+<body style="font:14px monospace;background:#111;color:#ddd;padding:20px"><pre id="out">…</pre>
+<script src="../js/engine.js"></script>
+<script src="bot-old.js"></script>
+<script>window.BOT_W = JSON.parse(new URLSearchParams(location.search).get("w") || "{}");</script>
+<script src="../js/bot.js"></script>
+<script>
+// новий бот (Bot) проти старого (BotOld): половина місць — нові. Менше очок — краще. ?m=кількість матчів
+const q = new URLSearchParams(location.search), M = +(q.get('m') || 300);
+let skipped = 0, lastErr = '', newPts = 0, oldPts = 0, newWins = 0, oldWins = 0, newLoss = 0, oldLoss = 0, games = 0, err = '';
+try {
+  for (let m = 0; m < M; m++) {
+    const n = 2 + (m % 5) * 1 + (m % 2);   // 2..7
+    const isNew = i => (i + m) % 2 === 0;
+    const st = Engine.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, isBot: true })), { limit: 200 });
+    let guard = 0;
+    for (;;) {
+      if (st.phase === 'roundOver') { Engine.nextRound(st); continue; }
+      if (st.phase === 'matchOver') break;
+      const v = Engine.view(st, st.turn), a = (isNew(st.turn) ? Bot : BotOld).decide(v);
+      const e = a ? Engine.act(st, st.turn, a) : 'null';
+      if (e) { lastErr = e + ' phase=' + st.phase + ' new=' + isNew(st.turn) + ' a=' + JSON.stringify(a); Engine.timeoutTurn(st); }
+      if (++guard > 20000) { skipped++; break; }   // рідкісний нескінченний цикл з валетами — матч не рахуємо
+    }
+    if (guard > 20000) continue;
+    games++;
+    const nn = st.players.filter((_, i) => isNew(i)).length, no = n - nn;
+    st.players.forEach((p, i) => { if (isNew(i)) newPts += p.total / nn; else oldPts += p.total / no; });
+    (st.result.winners || []).forEach(i => isNew(i) ? newWins++ : oldWins++);
+    (st.result.losers || []).forEach(i => isNew(i) ? newLoss++ : oldLoss++);
+  }
+} catch (e) { err = e.message; }
+document.getElementById('out').textContent = `DUEL games=${games} skip=${skipped} newAvg=${(newPts / games).toFixed(1)} oldAvg=${(oldPts / games).toFixed(1)} wins new/old=${newWins}/${oldWins} losers new/old=${newLoss}/${oldLoss} ${err} ${lastErr}`;
+document.title = 'DONE';
+</script></body></html>
