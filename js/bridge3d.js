@@ -277,11 +277,14 @@
     $('#center').style.paddingBottom = Math.max(4, ar.bottom - topY + 4) + 'px';
     // суперники — віяло сорочок у бік їхньої таблички
     // кути — у бік табличок; якщо віяла стали б надто тісно — розставляємо рівномірно по колу (у тому ж порядку)
-    const seats = [];
-    v.players.forEach((p, i) => { if (i === v.seat) return; let a = seatAngle(i); if (a == null) return; a = ((a - Math.PI / 2) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); seats.push({ i, p, a }); });
-    seats.sort((x, y) => x.a - y.a);
+    s.fanGeo = new Map();
+    const seats = [], N = v.players.length, me = v.seat >= 0 ? v.seat : 0;
+    s.seatsMoved = !s.portrait;   // ПК: таблички сидять біля своїх карт; телефон — як у 2D
+    if (s.seatsMoved) for (let k = 1; k <= N; k++) { const i = (me + k) % N; if (i !== v.seat) seats.push({ i, p: v.players[i], a: 0 }); }
+    else v.players.forEach((p, i) => { if (i === v.seat) return; let a = seatAngle(i); if (a == null) return; a = ((a - Math.PI / 2) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); seats.push({ i, p, a }); });
+    if (!s.seatsMoved) seats.sort((x, y) => x.a - y.a);
     const M = seats.length, FREE = .75, gap0 = (2 * Math.PI - 2 * FREE) / Math.max(1, M);
-    if (seats.some((x, k) => k && x.a - seats[k - 1].a < gap0 * .8)) seats.forEach((x, k) => { x.a = FREE + gap0 * (k + .5); });
+    if (s.seatsMoved || seats.some((x, k) => k && x.a - seats[k - 1].a < gap0 * .8)) seats.forEach((x, k) => { x.a = FREE + gap0 * (k + .5); });
     seats.forEach((x, k) => {
       const prev = k ? x.a - seats[k - 1].a : 2 * x.a, next = k < M - 1 ? seats[k + 1].a - x.a : 2 * (2 * Math.PI - x.a);
       x.room = Math.min(prev, next, Math.PI);   // кутовий простір до сусідів
@@ -295,6 +298,7 @@
       const cnt = Math.min(p.count, arcLen < 1.6 ? 5 : arcLen < 2.6 ? 7 : 14);
       const width = Math.max(0, Math.min(2.2, cnt * .2 * sc / .8, arcLen * .7 - CW * sc));
       const tan = new THREE.Vector3(-Math.sin(a) * s.RX, 0, Math.cos(a) * s.RZ).normalize();
+      s.fanGeo.set(i, { pos: oval(a, R0), a, w: width + CW * sc * 1.5, d: CH * sc * 1.45 });
       for (let k = 0; k < cnt; k++) {
         const t = cnt > 1 ? k / (cnt - 1) - .5 : 0;
         const pos = oval(a, R0).addScaledVector(tan, t * width).setY(.02 + k * .004);
@@ -341,6 +345,15 @@
       moveTo(rec, w, w.kind === 'pile' ? 640 : 280, w.kind === 'pile' && wasMine ? .9 : 0, w.kind === 'pile' ? (playedBy.get(id) || { k: 0 }).k * 260 : 0);
     });
     s.cards.forEach((rec, id) => { if (!want.has(id)) { s.scene.remove(rec.obj); s.cards.delete(id); } });
+    // хто зараз ходить — під його віялом золоте світіння
+    if (!s.turnGlow) {
+      s.turnGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: s.glowTex, color: 0xf2c14e, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      s.turnGlow.rotation.order = 'YXZ'; s.scene.add(s.turnGlow);
+    }
+    const over = v.phase === 'roundOver' || v.phase === 'matchOver', fg = !over && s.fanGeo.get(v.turn);
+    s.turnGlow.visible = !!fg;
+    if (fg) { s.turnGlow.position.copy(fg.pos).setY(.008); s.turnGlow.rotation.set(-Math.PI / 2, Math.PI / 2 - fg.a, 0); s.turnGlow.scale.set(fg.w, fg.d, 1); }
+    placeSeats();
     // колода — брусок, висота за кількістю
     if (s.deckN !== v.deckCount) {
       s.deckN = v.deckCount;
@@ -358,6 +371,17 @@
   }
 
   // ---------- HTML поверх: очки під моїми картами, лічильник колоди ----------
+  // ПК: 2D-таблички суперників — біля їхніх карт на столі (за бортиком)
+  function placeSeats() {
+    const s = S;
+    document.querySelectorAll('#arena .opp[data-seat]').forEach(el => {
+      const a = s.seatsMoved && s.seatA && s.seatA.get(+el.dataset.seat);
+      if (a == null || a === false) { el.style.position = el.style.left = el.style.top = el.style.transform = el.style.zIndex = ''; return; }
+      const p = screenOf(oval(a, 1.16)), r = s.rect, hw = el.offsetWidth / 2 + 4, hh = el.offsetHeight / 2 + 4;
+      Object.assign(el.style, { position: 'fixed', zIndex: 3, transform: 'translate(-50%, -50%)',
+        left: Math.max(r.left + hw, Math.min(r.left + r.width - hw, p.x)) + 'px', top: Math.max(r.top + hh, Math.min(r.top + r.height - hh, p.y)) + 'px' });
+    });
+  }
   function placeLabels() {
     const s = S, { THREE } = s, ids = new Set();
     const covered = document.body.classList.contains('hand-covered');
