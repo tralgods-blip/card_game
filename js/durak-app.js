@@ -1367,7 +1367,7 @@
       if (e.target.closest('[data-leave]')) { $('#modal-info').classList.add('hidden'); leave(); }
       if (e.target.closest('[data-acct]')) { $('#modal-info').classList.add('hidden'); Account.open(); }
       // клік повз руку і стіл — зняти вибір карти
-      if (App.sel && App.view && e.target.isConnected && !e.target.closest('#hand, #field, #actions')) { App.sel = null; renderGame(App.view); }
+      if (App.sel && App.view && e.target.isConnected && !e.b3hit && !e.target.closest('#hand, #field, #actions')) { App.sel = null; renderGame(App.view); }
     });
     $('#modal-info').addEventListener('click', e => {
       if (e.target.id === 'modal-info' || e.target.closest('[data-close]')) { $('#modal-info').classList.add('hidden'); return; }

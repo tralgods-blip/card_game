@@ -49,6 +49,24 @@ f.onload = () => {
   }
   D.H.partyTimer = 1;
   D.hostChanged();
+  // &beat3d — у 3D: клік по карті в руці (полотно), тоді по парі на столі — має відбитись (перевірка, що вибір не злітає)
+  if (q.has('beat3d')) setTimeout(() => {
+    const S = w.Durak3D._s(), A = w.Durak3D._api, T = S.THREE, v = D.App.view, out = [];
+    const can = v.can || {}, id = Object.keys(can.beat || {}).find(k => can.beat[k].length > 1 || can.transferIds.includes(k)) || Object.keys(can.beat || {})[0];
+    const tap = pos => { const p = A.screenOf(pos); S.canvas.dispatchEvent(new w.MouseEvent('click', { clientX: p.x, clientY: p.y, bubbles: true })); };
+    out.push('card ' + id + ' targets ' + JSON.stringify(id && can.beat[id]) + ' tr ' + (id && can.transferIds.includes(id)));
+    const before = v.bout ? v.bout.table.filter(p => p.d).length : -1;
+    if (id) {
+      const rec = S.cards.get(id); tap(rec.obj.localToWorld(new T.Vector3(-A.CW * .38, 0, 0)));
+      out.push('sel ' + D.App.sel);
+      setTimeout(() => {
+        const k = can.beat[id][0], pr = w.document.querySelector('#field .pair[data-k="' + k + '"]'), atk = v.bout.table[k].a;
+        const r2 = S.cards.get(atk.id); out.push('pair ' + k + ' target ' + !!(pr && pr.classList.contains('target')) + ' rec ' + !!r2);
+        if (r2) tap(r2.obj.position.clone());
+        setTimeout(() => { const nv = D.App.view; out.push('beaten ' + before + ' -> ' + (nv.bout ? nv.bout.table.filter(p => p.d).length : 'nobout')); const pre = document.createElement('pre'); pre.id = 'b3'; pre.textContent = 'BEAT3D ' + out.join(' | '); document.body.appendChild(pre); }, 800);
+      }, 700);
+    } else { const pre = document.createElement('pre'); pre.id = 'b3'; pre.textContent = 'BEAT3D none ' + out.join(' | '); document.body.appendChild(pre); }
+  }, 3500);
   if (q.has('idle')) {   // хтось інший бере, а мені нема що підкинути — рука має бути темна
     for (let s = 0; s < 6000 && g.phase !== 'matchOver'; s++) {
       if (g.phase === 'partyOver') { E.proceed(g); continue; }

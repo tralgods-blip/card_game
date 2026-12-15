@@ -520,6 +520,13 @@
       rec.halo.visible = !!gc; if (gc) rec.halo.material.color.setHex(gc);
       rec.halo.material.opacity = w.kind === 'mine' ? .55 : 1;   // у руці світіння м’якше — не засвічує сусідні карти
       const wasMine = rec.kind === 'mine';
+      // карта зі столу йде мені в руку (Дурень: беру) — тим самим гарним польотом, що й з колоди, по черзі
+      if (!first && w.kind === 'mine' && !wasMine && rec.kind !== 'gone') {
+        rec.kind = w.kind; rec.el = w.el; rec.clickEl = null; rec.backRow = !!w.back; handOrder(rec, w.ord);
+        rec.halo.visible = false; rec.faceMat.color.copy(w.dim ? s.DIM : s.BASE);
+        moveTo(rec, w, 820, 0, drawWait + (deal++) * 120); if (rec.tw) rec.tw.style = 'draw';
+        return;
+      }
       rec.kind = w.kind; rec.el = w.el; rec.clickEl = w.click || null; rec.backRow = !!w.back;
       handOrder(rec, w.kind === 'mine' ? w.ord : -1);
       moveTo(rec, w, w.kind === 'pile' ? 640 : 280, w.kind === 'pile' && wasMine ? .9 : 0, w.kind === 'pile' ? (playedBy.get(id) || { k: 0 }).k * 260 : 0);
@@ -628,6 +635,7 @@
     s.canvas.addEventListener('pointerleave', () => { if (s.hover) { s.hover = null; if (lastV) sync(lastV); } });
     s.canvas.addEventListener('click', e => {
       const p = pick(e); if (!p) return;
+      e.b3hit = true;   // гра знає: клік влучив у карту 3D (не «повз», вибір не знімати)
       if (p.table) { p.table.click(); return; }
       if (p.deck) { if (cfg.deckClick) cfg.deckClick(); return; }
       const el = document.querySelector(`#hand .card[data-id="${CSS.escape(p.id)}"]`);
