@@ -2062,6 +2062,7 @@
     };
     $('#deck').onclick = () => { if (App.view && App.view.canDraw) act({ type: 'draw' }); };
     $('#btn-3d').onclick = () => { Bridge3D.toggle(); if (App.view) renderGame(App.view); };
+    $('#btn-hq').onclick = () => Bridge3D.setHQ(!Bridge3D.hq);
     $('#btn-menu').onclick = () => openInfo('menu');
     $('#btn-games').onclick = () => { if (window.showGames) window.showGames(); };
     // «Ходи» на телефоні — шторка справа

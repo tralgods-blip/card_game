@@ -892,6 +892,10 @@ body.hand-covered #hand .card { transform: none !important; }
 /* ---------- Брідж 3D (js/bridge3d.js): сцена під 2D-табличками, 2D-стіл і рука сховані ---------- */
 #btn-3d { font-weight: 800; letter-spacing: .5px; min-width: 40px; }
 body.b3d #btn-3d { color: var(--gold); border-color: rgba(242, 193, 78, .6); }
+body.b3d.b3d-hq #br3d { background: radial-gradient(ellipse 75% 70% at 50% 50%, rgba(0,0,0,0) 45%, rgba(0,0,0,.5) 100%); }   /* HQ: кімната в напівтемряві */
+#btn-hq { display: none; font-weight: 800; letter-spacing: .5px; min-width: 40px; }
+body.b3d #btn-hq { display: inline-flex; align-items: center; justify-content: center; }
+body.b3d.b3d-hq #btn-hq { color: var(--gold); border-color: rgba(242, 193, 78, .6); }
 #br3d { position: fixed; z-index: 0; display: block; }
 #br3d-ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 body.b3d #arena, body.b3d #me { position: relative; z-index: 1; pointer-events: none; background: none; }

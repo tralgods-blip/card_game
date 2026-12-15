@@ -23,6 +23,7 @@ f.onload = () => {
     for (let i = 0; i < (+q.get('bots') || 5); i++) w.BridgeDebug.hostAddBot();
     if (q.has('auto')) w.BridgeDebug.H.seats[0].auto = true;   // ?auto — за мене теж грає бот
     if (w.Bridge3D) w.Bridge3D.set(q.has('3d'));
+    if (w.Bridge3D) w.Bridge3D.setHQ(q.has('hq'));
     if (q.has('cover')) setTimeout(() => w.Cover.set(true), 2500);   // ?cover — сховати карти
     // ?pick — за 2,5 с клацнути першу карту, якою можна ходити (перевірка підсвітки вибору)
     if (q.has('pick')) { const t = setInterval(() => { const c = d.querySelector('#hand.active .card.ok'); if (c) { c.click(); clearInterval(t); } }, 300); }   // ?3d — об'ємний стіл

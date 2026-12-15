@@ -5,11 +5,14 @@
 (function () {
   'use strict';
   const THREE_URL = 'https://unpkg.com/three@0.170.0/build/three.module.js';
-  const KEY = 'br.3d';
+  const KEY = 'br.3d', HQKEY = 'br.hq';
   const $ = s => document.querySelector(s);
   let on = false, S = null, loading = null, lastV = null;
   try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* */ }
-  const SHOT = /[?&]shot3d/.test(location.search);   // тести: headless не крутить rAF — кадри по таймеру
+  const SHOT = /[?&]shot3d/.test(location.search);
+  // «Гарна графіка» (пробна): відбиття оточення, ворс сукна, шкіра й лак бортика, тінь під столом. Кнопка «HQ» у 3D.
+  let hq = false;
+  try { hq = localStorage.getItem(HQKEY) === '1'; } catch (e) { /* */ }   // тести: headless не крутить rAF — кадри по таймеру
 
   // ---------- сцена ----------
   function build(THREE) {
@@ -27,7 +30,7 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
-    scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x1a0f05, .55));
+    const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x1a0f05, .55); scene.add(hemi);
     const lamp = new THREE.SpotLight(0xfff1d6, 165, 30, Math.PI / 4.2, .55, 1.6);
     lamp.position.set(0, 11, 1.5); lamp.target.position.set(0, 0, .3);
     lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -.0004; lamp.shadow.radius = 6;
@@ -42,10 +45,53 @@
     };
     makeCardsKit(s);
     makeDirRing(s);
+    s.lamp = lamp; s.rim = rim; s.hemi = hemi;
+    applyQuality(s);
     bindPointer(s);
     addEventListener('resize', () => { if (on && lastV) render(lastV); });
     if (SHOT) setInterval(frame, 33); else requestAnimationFrame(frame);
     return s;
+  }
+
+  // ---------- якість ----------
+  // кімната для відбиттів без додаткових файлів: темні стіни, яскрава лампа над столом і кілька м'яких вікон
+  function makeEnv(s) {
+    const { THREE } = s, room = new THREE.Scene();
+    room.add(new THREE.Mesh(new THREE.BoxGeometry(30, 14, 30), new THREE.MeshBasicMaterial({ color: 0x1a120c, side: THREE.BackSide })));
+    const panel = (w, h, col, x, y, z, rx, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); room.add(m); };
+    panel(5, 5, 0xfff0d0, 0, 6.8, 0, Math.PI / 2);          // лампа над столом
+    panel(9, 3, 0x6a7a90, 0, 3, -14.8);                     // вікно за столом
+    panel(6, 3, 0x806a50, -14.8, 3, 2, 0, Math.PI / 2);     // теплі стіни з боків
+    panel(6, 3, 0x806a50, 14.8, 3, 2, 0, -Math.PI / 2);
+    const pm = new THREE.PMREMGenerator(s.renderer);
+    const t = pm.fromScene(room, .03).texture;
+    pm.dispose();
+    return t;
+  }
+  function noiseTex(s, w, h, draw, repeat) {
+    const t = s.canvasTex(w, h, draw);
+    t.colorSpace = s.THREE.NoColorSpace; t.wrapS = t.wrapT = s.THREE.RepeatWrapping;
+    if (repeat) t.repeat.set(repeat, repeat);
+    return t;
+  }
+  function applyQuality(s) {
+    const { THREE } = s;
+    s.hq = hq;
+    if (hq && !s.env) s.env = makeEnv(s);
+    s.scene.environment = hq ? s.env : null;
+    s.scene.environmentIntensity = .55;
+    s.renderer.toneMappingExposure = hq ? 1.0 : 1.05;
+    // світло з лампи — більше контрасту: яскрава пляма в центрі, краї стола в напівтемряві
+    s.hemi.intensity = hq ? .3 : .55;
+    s.lamp.intensity = hq ? 210 : 165;
+    s.lamp.penumbra = hq ? .75 : .55;
+    s.lamp.shadow.radius = hq ? 9 : 6;
+    s.lamp.shadow.mapSize.set(hq ? 4096 : 2048, hq ? 4096 : 2048);
+    if (s.lamp.shadow.map) { s.lamp.shadow.map.dispose(); s.lamp.shadow.map = null; }
+    s.backMat.roughness = hq ? .42 : .65;
+    s.cards.forEach(r => { r.faceMat.roughness = hq ? .55 : .9; r.faceMat.needsUpdate = true; });
+    if (s.portrait != null) buildTable(s);
+    document.body.classList.toggle('b3d-hq', hq);
   }
 
   const rr = (x, X, Y, W, H, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); };
@@ -64,7 +110,17 @@
       x.strokeStyle = 'rgba(242,193,78,.28)'; x.lineWidth = 5;
       x.beginPath(); x.ellipse(w / 2, h / 2, w * .3, h * .26, 0, 0, Math.PI * 2); x.stroke();
     });
-    const felt = new THREE.Mesh(new THREE.ShapeGeometry(ell(1), 96), new THREE.MeshStandardMaterial({ map: feltTex, roughness: .95 }));
+    let feltMat;
+    if (s.hq) {
+      // ворс: дрібний шум як рельєф + «оксамитовий» відблиск (sheen)
+      s.feltBump = s.feltBump || noiseTex(s, 512, 512, (x, w, h) => {
+        const img = x.createImageData(w, h), d = img.data;
+        for (let i = 0; i < d.length; i += 4) { const n = 128 + (Math.random() - .5) * 90; d[i] = d[i + 1] = d[i + 2] = n; d[i + 3] = 255; }
+        x.putImageData(img, 0, 0);
+      }, 9);
+      feltMat = new THREE.MeshPhysicalMaterial({ map: feltTex, roughness: 1, bumpMap: s.feltBump, bumpScale: 1.2, sheen: .35, sheenRoughness: .8, sheenColor: new THREE.Color(0x2f8f5c), envMapIntensity: .12 });
+    } else feltMat = new THREE.MeshStandardMaterial({ map: feltTex, roughness: .95 });
+    const felt = new THREE.Mesh(new THREE.ShapeGeometry(ell(1), 96), feltMat);
     { const pos = felt.geometry.attributes.position, uv = felt.geometry.attributes.uv;
       for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (2 * RX) + .5, pos.getY(i) / (2 * RZ) + .5); }
     felt.rotation.x = -Math.PI / 2; felt.receiveShadow = true;
@@ -73,12 +129,40 @@
       const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 6, curveSegments: 128 });
       geo.rotateX(-Math.PI / 2); return geo;
     };
-    const rail = new THREE.Mesh(ring(1.0, 1.13, .22, .16), new THREE.MeshStandardMaterial({ color: 0x3a1f0e, roughness: .42, metalness: .05 }));
+    let railMat, woodMat;
+    if (s.hq) {
+      // шкіряний бортик (дрібна зернистість + легкий лак) і полірована деревина низу
+      s.leatherBump = s.leatherBump || noiseTex(s, 512, 512, (x, w, h) => {
+        x.fillStyle = '#808080'; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 9000; i++) { const r = 1 + Math.random() * 3.5; x.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${.08 + Math.random() * .12})`; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, r, 0, 7); x.fill(); }
+      }, 1.2);
+      s.woodTex = s.woodTex || (() => { const t = s.canvasTex(1024, 256, (x, w, h) => {
+        x.fillStyle = '#2b170b'; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 160; i++) {
+          const y = Math.random() * h, a = .04 + Math.random() * .12;
+          x.strokeStyle = Math.random() < .5 ? `rgba(90,50,24,${a})` : `rgba(10,5,2,${a})`; x.lineWidth = .6 + Math.random() * 2.4;
+          x.beginPath(); x.moveTo(0, y); for (let X = 0; X <= w; X += 32) x.lineTo(X, y + Math.sin(X / 90 + i) * 4 + Math.sin(X / 23 + i * 3) * 1.2); x.stroke();
+        }
+      }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(.18, .7); return t; })();
+      railMat = new THREE.MeshPhysicalMaterial({ color: 0x3a1f0e, roughness: .55, bumpMap: s.leatherBump, bumpScale: .5, clearcoat: .6, clearcoatRoughness: .38 });
+      woodMat = new THREE.MeshPhysicalMaterial({ map: s.woodTex, color: 0xb08060, roughness: .45, clearcoat: 1, clearcoatRoughness: .12 });
+    } else {
+      railMat = new THREE.MeshStandardMaterial({ color: 0x3a1f0e, roughness: .42, metalness: .05 });
+      woodMat = new THREE.MeshStandardMaterial({ color: 0x24140a, roughness: .6 });
+    }
+    const rail = new THREE.Mesh(ring(1.0, 1.13, .22, .16), railMat);
     rail.castShadow = rail.receiveShadow = true;
-    const trim = new THREE.Mesh(ring(.985, 1.0, .05, .015), new THREE.MeshStandardMaterial({ color: 0xc9a14a, roughness: .3, metalness: .85 }));
-    const wood = new THREE.Mesh(ring(1.0, 1.2, .5, .04), new THREE.MeshStandardMaterial({ color: 0x24140a, roughness: .6 }));
+    const trim = new THREE.Mesh(ring(.985, 1.0, .05, .015), new THREE.MeshStandardMaterial({ color: 0xc9a14a, roughness: s.hq ? .22 : .3, metalness: s.hq ? .95 : .85 }));
+    const wood = new THREE.Mesh(ring(1.0, 1.2, .5, .04), woodMat);
     wood.position.y = -.5;
     g.add(felt, rail, trim, wood);
+    if (s.hq) {
+      // м'яка тінь стола на підлозі — стіл «стоїть», а не висить
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(RX * 3, RZ * 3), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false,
+        map: s.canvasTex(256, 256, (x, w) => { const gr = x.createRadialGradient(w / 2, w / 2, w * .2, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(.55, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, w); }) }));
+      sh.rotation.x = -Math.PI / 2; sh.position.y = -.62; sh.renderOrder = -1;
+      g.add(sh);
+    }
     s.scene.add(g); s.table = g;
   }
 
@@ -152,7 +236,7 @@
   }
   function makeCard(s, id, c, at) {
     const { THREE } = s, obj = new THREE.Group();
-    const faceMat = new THREE.MeshStandardMaterial({ color: s.BASE.clone(), roughness: .9, alphaTest: .5, map: c ? s.faceTex(c) : s.backTex });
+    const faceMat = new THREE.MeshStandardMaterial({ color: s.BASE.clone(), roughness: s.hq ? .55 : .9, alphaTest: .5, map: c ? s.faceTex(c) : s.backTex });
     const face = new THREE.Mesh(s.cardGeo, faceMat), back = new THREE.Mesh(s.cardGeo, s.backMat);
     face.rotation.x = -Math.PI / 2; back.rotation.x = Math.PI / 2;
     face.position.y = .003; back.position.y = -.003;
@@ -481,7 +565,10 @@
     get on() { return on; },
     set(v) { on = !!v; if (!on) $('#center').style.paddingBottom = ''; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* */ } document.body.classList.toggle('b3d', on); if (lastV) render(lastV); },
     toggle() { this.set(!on); },
+    get hq() { return hq; },
+    setHQ(v) { hq = !!v; try { localStorage.setItem(HQKEY, hq ? '1' : '0'); } catch (e) { /* */ } if (S) applyQuality(S); if (lastV) render(lastV); },
     render,
   };
   document.body.classList.toggle('b3d', on);
+  document.body.classList.toggle('b3d-hq', hq);
 })();
