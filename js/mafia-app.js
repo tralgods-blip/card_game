@@ -823,6 +823,7 @@
       if (night) return (App.mode === 'check' && c.check ? c.check : c.kill || c.act || []).includes(i);
       return !!c.vote && c.vote.includes(i);
     };
+    const seen = App.seenVotes || new Set(), seenNow = new Set();   // кружечки «вискакують» лише нові, а не при кожній перемальовці
     $('#players').innerHTML = v.players.map((p, i) => {
       const cls = ['pl'];
       if (i === me) cls.push('self');
@@ -851,7 +852,8 @@
         else if (n.res === 'sheriff') tag = '<span class="tag sher">комісар!</span>';
       }
       if (v.alibi === i && p.alive && v.phase !== 'night') tag += '<span class="tag alibi">💋 алібі</span>';
-      const circles = vs.map(w => `<i class="${w === me ? 'mine' : ''}" style="--c:${colorOf(w)}" title="${esc(plainName(v, w))}"></i>`).join('');
+      const circles = vs.map(w => { const k = (v.phase === 'night' ? 'n' : 'd') + v.day + ':' + w + '>' + i, fresh = !seen.has(k); seenNow.add(k); return `<i class="${w === me ? 'mine' : ''}${fresh ? ' new' : ''}" style="--c:${colorOf(w)}" title="${esc(plainName(v, w))}"></i>`; }).join('');
+    App.seenVotes = seenNow;
       return `<div class="${cls.join(' ')}" data-seat="${i}" style="left:${pos[i].x}px;top:${pos[i].y}px;--r:${(hashStr(p.name) % 9) - 4}deg">
         <span class="pl-anchor opp" data-seat="${i}"></span>
         <div class="ph-frame"><span class="clip"></span><svg class="sil" viewBox="0 0 100 120"><use href="#${silOf(p.name)}"/></svg><span class="num">№${i + 1}</span>

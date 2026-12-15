@@ -259,7 +259,7 @@
       })),
       myRole: me ? me.role : null,
       can: me ? canFor(g, i) : {},
-      votes: g.phase === 'night' ? (myMaf || seeAll ? { ...g.night.votes } : {}) : { ...g.dayVotes },
+      votes: g.phase === 'night' ? (myMaf || seeAll ? { ...g.night.votes } : {}) : g.phase === 'last' && g.hist.length ? { ...g.hist[g.hist.length - 1].votes } : { ...g.dayVotes },
       myAct: g.phase === 'night' && me ? (g.night.act[i] != null ? g.night.act[i] : -1) : -1,
       myCheck: g.phase === 'night' && me ? (g.night.check[i] != null ? g.night.check[i] : -1) : -1,
       acted: g.phase === 'night' && seeAll ? { ...g.night.act } : null,

@@ -74,8 +74,9 @@ body.mf-night .pl.sleep .ph-frame::after { content: 'zZ'; position: absolute; ri
 .pl.dead .ph-frame { filter: grayscale(1) contrast(1.1); background: #bdb3a0; }
 .pl.dead .nm { color: var(--muted); }
 .stamp { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-18deg); font: 900 11px 'Courier New', monospace; letter-spacing: 1px; color: #d23a2c; border: 2px solid #d23a2c; padding: 2px 4px; background: rgba(240, 225, 195, .55); white-space: nowrap; pointer-events: none; }
-.votes { position: absolute; left: 50%; top: -21px; transform: translateX(-50%); display: flex; gap: 3px; height: 14px; max-width: 150px; flex-wrap: nowrap; }
-.votes i { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c), inset 0 -2px 3px rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .55); animation: mfPop .25s ease-out; }
+.votes { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 3px; width: 112px; pointer-events: none; }
+.votes i { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c), inset 0 -2px 3px rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .55); }
+.votes i.new { animation: mfPop .25s ease-out; }
 .votes i.mine { outline: 2px solid #fff; outline-offset: 1px; }
 .votes i.skip { background: #777; box-shadow: none; }
 @keyframes mfPop { from { transform: scale(0); } }
@@ -168,7 +169,7 @@ body.mafia .modal { background: #17110b; border: 1px solid rgba(217, 178, 106, .
   .ph-frame { width: 54px; height: 66px; padding: 3px 3px 10px; }
   .pl .nm { font-size: 10.5px; margin-top: 3px; }
   .pl .nm small { font-size: 10px; }
-  .votes { top: -17px; gap: 2px; } .votes i { width: 9px; height: 9px; }
+  .votes { gap: 2px; width: 66px; bottom: calc(100% + 4px); } .votes i { width: 9px; height: 9px; }
   .mark { font-size: 14px; right: -9px; }
   #center { width: 62%; }
   #center .t2 { font-size: 19px; }
