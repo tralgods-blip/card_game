@@ -1,0 +1,394 @@
+/* Брідж у 3D — інший спосіб намалювати той самий стіл (three.js). Уся логіка, кнопки, вікна, сповіщення, таблички гравців — звичайні з app.js;
+ * цей файл лише малює сукно, колоду, скид, сорочки суперників і мою руку. Моя рука — дзеркало 2D-руки (#hand): ті самі класи
+ * (ok/sel/combo/drawn), клік по 3D-карті натискає 2D-карту. Деталі розміщуються туди, де вони в 2D (колода — над #deck, скид — над #discard,
+ * віяло суперника — у бік його таблички). Вмикається кнопкою «3D» (localStorage 'br.3d'). Bridge3D.render(v) — після кожної перемальовки 2D. */
+(function () {
+  'use strict';
+  const THREE_URL = 'https://unpkg.com/three@0.170.0/build/three.module.js';
+  const KEY = 'br.3d';
+  const $ = s => document.querySelector(s);
+  let on = false, S = null, loading = null, lastV = null;
+  try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* */ }
+  const SHOT = /[?&]shot3d/.test(location.search);   // тести: headless не крутить rAF — кадри по таймеру
+
+  // ---------- сцена ----------
+  function build(THREE) {
+    const canvas = document.createElement('canvas');
+    canvas.id = 'br3d';
+    const over = document.createElement('div');
+    over.id = 'br3d-ui';
+    document.body.append(canvas, over);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: SHOT });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+    scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x1a0f05, .55));
+    const lamp = new THREE.SpotLight(0xfff1d6, 165, 30, Math.PI / 4.2, .55, 1.6);
+    lamp.position.set(0, 11, 1.5); lamp.target.position.set(0, 0, .3);
+    lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -.0004; lamp.shadow.radius = 6;
+    scene.add(lamp, lamp.target);
+    const rim = new THREE.DirectionalLight(0x88b0ff, .35); rim.position.set(-8, 6, -6); scene.add(rim);
+    const s = S = { THREE, canvas, over, renderer, scene, camera, ANISO: renderer.capabilities.getMaxAnisotropy(), table: null, RX: 6.2, RZ: 3.5, portrait: null,
+      cards: new Map(), pts: new Map(), deck: null, hover: null, rect: null, W: 0, H: 0, seen: new Set() };
+    s.canvasTex = (w, h, draw) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = s.ANISO; return t;
+    };
+    makeCardsKit(s);
+    bindPointer(s);
+    addEventListener('resize', () => { if (on && lastV) render(lastV); });
+    if (SHOT) setInterval(frame, 33); else requestAnimationFrame(frame);
+    return s;
+  }
+
+  const rr = (x, X, Y, W, H, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); };
+  function buildTable(s) {
+    const { THREE } = s, RX = s.RX, RZ = s.RZ;
+    if (s.table) s.scene.remove(s.table);
+    const g = new THREE.Group();
+    const ell = k => { const pts = []; for (let i = 0; i < 160; i++) { const a = i / 160 * Math.PI * 2; pts.push(new THREE.Vector2(RX * k * Math.cos(a), RZ * k * Math.sin(a))); } return new THREE.Shape(pts); };
+    const feltTex = s.canvasTex(2048, Math.round(2048 * RZ / RX), (x, w, h) => {
+      const gr = x.createRadialGradient(w / 2, h * .45, 50, w / 2, h / 2, Math.max(w, h) * .55);
+      gr.addColorStop(0, '#1f8a55'); gr.addColorStop(.6, '#156b40'); gr.addColorStop(1, '#0b4027');
+      x.fillStyle = gr; x.fillRect(0, 0, w, h);
+      const img = x.getImageData(0, 0, w, h), d = img.data;
+      for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+      x.putImageData(img, 0, 0);
+      x.strokeStyle = 'rgba(242,193,78,.28)'; x.lineWidth = 5;
+      x.beginPath(); x.ellipse(w / 2, h / 2, w * .3, h * .26, 0, 0, Math.PI * 2); x.stroke();
+    });
+    const felt = new THREE.Mesh(new THREE.ShapeGeometry(ell(1), 96), new THREE.MeshStandardMaterial({ map: feltTex, roughness: .95 }));
+    { const pos = felt.geometry.attributes.position, uv = felt.geometry.attributes.uv;
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (2 * RX) + .5, pos.getY(i) / (2 * RZ) + .5); }
+    felt.rotation.x = -Math.PI / 2; felt.receiveShadow = true;
+    const ring = (a, b, depth, bevel) => {
+      const sh = ell(b); sh.holes.push(ell(a));
+      const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 6, curveSegments: 128 });
+      geo.rotateX(-Math.PI / 2); return geo;
+    };
+    const rail = new THREE.Mesh(ring(1.0, 1.13, .22, .16), new THREE.MeshStandardMaterial({ color: 0x3a1f0e, roughness: .42, metalness: .05 }));
+    rail.castShadow = rail.receiveShadow = true;
+    const trim = new THREE.Mesh(ring(.985, 1.0, .05, .015), new THREE.MeshStandardMaterial({ color: 0xc9a14a, roughness: .3, metalness: .85 }));
+    const wood = new THREE.Mesh(ring(1.0, 1.2, .5, .04), new THREE.MeshStandardMaterial({ color: 0x24140a, roughness: .6 }));
+    wood.position.y = -.5;
+    g.add(felt, rail, trim, wood);
+    s.scene.add(g); s.table = g;
+  }
+
+  // ---------- карти ----------
+  const CW = .62, CH = .88, RED = { H: 1, D: 1 };
+  function makeCardsKit(s) {
+    const { THREE } = s, E = window.Engine, cache = {};
+    s.faceTex = c => {
+      const k = c.r + c.s;
+      if (cache[k]) return cache[k];
+      const col = RED[c.s] ? '#c8202c' : '#16161a', sy = E.SUIT_SYM[c.s], lb = E.RANK_SHORT[c.r], pic = 'JQKA'.includes(c.r);
+      let img = null;
+      const draw = (x, w, h) => {
+        x.clearRect(0, 0, w, h);
+        rr(x, 2, 2, w - 4, h - 4, 22); x.fillStyle = '#fdfcf8'; x.fill(); x.strokeStyle = '#cfcabd'; x.lineWidth = 3; x.stroke();
+        if (img) { x.save(); rr(x, 2, 2, w - 4, h - 4, 22); x.clip(); x.drawImage(img, 0, 0, w, h); x.restore(); }
+        x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+        if (pic) { x.fillStyle = '#fff'; rr(x, 0, 0, 108, 150, 18); x.fill(); rr(x, w - 104, h - 104, 104, 104, 18); x.fill(); }
+        x.fillStyle = col;
+        x.font = `900 ${lb.length > 1 ? 74 : 92}px "Arial Black", Arial, sans-serif`; x.fillText(lb, 54, 84);
+        x.font = '64px "Segoe UI Symbol", "DejaVu Sans", sans-serif'; x.fillText(sy, 54, 142);
+        if (pic) { x.font = '92px "Segoe UI Symbol", "DejaVu Sans", sans-serif'; x.textAlign = 'right'; x.fillText(sy, w - 12, h - 14); }
+        else { x.font = '180px "Segoe UI Symbol", "DejaVu Sans", sans-serif'; x.textBaseline = 'middle'; x.fillText(sy, w / 2, h * .58); }
+      };
+      const t = cache[k] = s.canvasTex(256, 364, draw);
+      if (pic) { const im = new Image(); im.onload = () => { img = im; draw(t.image.getContext('2d'), 256, 364); t.needsUpdate = true; }; im.src = `img/cards/${c.r}${c.s}.png`; }
+      return t;
+    };
+    s.backTex = s.canvasTex(256, 364, (x, w, h) => {
+      rr(x, 2, 2, w - 4, h - 4, 22); x.fillStyle = '#fbfaf6'; x.fill();
+      rr(x, 14, 14, w - 28, h - 28, 14); x.fillStyle = '#8c1d2c'; x.fill();
+      x.save(); x.clip(); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 3;
+      for (let i = -h; i < w + h; i += 22) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + h, h); x.stroke(); x.beginPath(); x.moveTo(i + h, 0); x.lineTo(i, h); x.stroke(); }
+      x.restore(); rr(x, 26, 26, w - 52, h - 52, 10); x.strokeStyle = 'rgba(242,193,78,.7)'; x.lineWidth = 4; x.stroke();
+    });
+    s.cardGeo = new THREE.PlaneGeometry(CW, CH);
+    s.backMat = new THREE.MeshStandardMaterial({ map: s.backTex, color: 0xd8d5ce, roughness: .65, alphaTest: .5 });
+    s.BASE = new THREE.Color(0xcfcbc2); s.DIM = new THREE.Color(0x6e6c66);
+    s.GLOW = { combo: 0x3fdc78, drawn: 0x5aa8ff, sel: 0xf2c14e };
+    s.haloGeo = new THREE.PlaneGeometry(CW * 1.09, CH * 1.065);
+  }
+  function makeCard(s, id, c, at) {
+    const { THREE } = s, obj = new THREE.Group();
+    const faceMat = new THREE.MeshStandardMaterial({ color: s.BASE.clone(), roughness: .9, alphaTest: .5, map: c ? s.faceTex(c) : s.backTex });
+    const face = new THREE.Mesh(s.cardGeo, faceMat), back = new THREE.Mesh(s.cardGeo, s.backMat);
+    face.rotation.x = -Math.PI / 2; back.rotation.x = Math.PI / 2;
+    face.position.y = .003; back.position.y = -.003;
+    face.castShadow = back.castShadow = true;
+    face.userData.id = back.userData.id = id;
+    // обвідка (вибрана / можна докинути / щойно взята) — кольорова пластина під картою, трохи більша
+    const halo = new THREE.Mesh(s.haloGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, toneMapped: false }));
+    halo.rotation.x = -Math.PI / 2; halo.position.y = .0005; halo.visible = false;
+    obj.add(face, back, halo);
+    obj.position.copy(at.pos); obj.rotation.set(at.rot.x, at.rot.y, at.rot.z); obj.scale.setScalar(at.sc || 1);
+    s.scene.add(obj);
+    const rec = { obj, faceMat, face, back, halo, tw: null, key: '', c };
+    s.cards.set(id, rec);
+    return rec;
+  }
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function moveTo(rec, w, ms, arc, delay) {
+    const { THREE } = S, key = [w.pos.x, w.pos.y, w.pos.z, w.rot.x, w.rot.y, w.rot.z, w.sc].map(v => v.toFixed(3)).join();
+    if (rec.key === key) return;
+    rec.key = key;
+    if (!ms) { rec.tw = null; rec.obj.position.copy(w.pos); rec.obj.rotation.set(w.rot.x, w.rot.y, w.rot.z); rec.obj.scale.setScalar(w.sc); return; }
+    rec.tw = { t0: performance.now() + (delay || 0), ms, arc: arc || 0, p0: rec.obj.position.clone(), p1: w.pos.clone(),
+      r0: rec.obj.rotation.clone(), r1: new THREE.Euler(w.rot.x, w.rot.y, w.rot.z), s0: rec.obj.scale.x, s1: w.sc };
+  }
+  function stepTweens(now) {
+    S.cards.forEach(rec => {
+      const t = rec.tw; if (!t || now < t.t0) return;
+      const k = Math.min(1, (now - t.t0) / t.ms), e = ease(k);
+      rec.obj.position.lerpVectors(t.p0, t.p1, e);
+      if (t.arc) rec.obj.position.y += Math.sin(Math.PI * e) * t.arc;
+      rec.obj.rotation.set(t.r0.x + (t.r1.x - t.r0.x) * e, t.r0.y + (t.r1.y - t.r0.y) * e, t.r0.z + (t.r1.z - t.r0.z) * e);
+      rec.obj.scale.setScalar(t.s0 + (t.s1 - t.s0) * e);
+      if (k >= 1) rec.tw = null;
+    });
+  }
+
+  // ---------- геометрія: де на столі те, що в 2D ----------
+  const oval = (a, k) => new S.THREE.Vector3(Math.cos(a) * S.RX * k, 0, Math.sin(a) * S.RZ * k);
+  // точка екрана (clientX/Y) → точка на сукні
+  function ground(x, y) {
+    const { THREE } = S, r = S.rect;
+    const m = new THREE.Vector2((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    const ray = new THREE.Raycaster(); ray.setFromCamera(m, S.camera);
+    const t = -ray.ray.origin.y / ray.ray.direction.y;
+    return t > 0 ? ray.ray.origin.clone().addScaledVector(ray.ray.direction, t) : new THREE.Vector3();
+  }
+  const center = el => { const r = el && el.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; };
+  // кут сидіння на овалі — у бік 2D-таблички
+  function seatAngle(i) {
+    const c = center(document.querySelector(`.opp[data-seat="${i}"]`));
+    if (!c) return null;
+    const p = ground(c.x, c.y);
+    return Math.atan2(p.z / S.RZ, p.x / S.RX);
+  }
+  function screenOf(p) {
+    const v = p.clone().project(S.camera), r = S.rect;
+    return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+  }
+
+  function resize() {
+    const s = S, { THREE } = s;
+    // полотно — над усім столом: від верху арени до низу моєї руки
+    const a = $('#arena').getBoundingClientRect(), m = $('#me').getBoundingClientRect();
+    const rect = { left: Math.min(a.left, m.left), top: a.top, width: Math.max(a.right, m.right) - Math.min(a.left, m.left), height: m.bottom - a.top };
+    s.rect = rect;
+    Object.assign(s.canvas.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
+    if (rect.width !== s.W || rect.height !== s.H) { s.W = rect.width; s.H = rect.height; s.renderer.setSize(Math.max(1, rect.width), Math.max(1, rect.height), false); }
+    const por = rect.height > rect.width * 1.05;
+    if (por !== s.portrait) {
+      s.portrait = por;
+      if (por) { s.RX = 3.7; s.RZ = 5.4; } else { s.RX = 6.2; s.RZ = 3.5; }
+      buildTable(s);
+      s.cards.forEach(r => s.scene.remove(r.obj)); s.cards.clear();
+    }
+    const cam = s.camera;
+    cam.aspect = rect.width / Math.max(1, rect.height);
+    const dir = por ? new THREE.Vector3(0, .9, .44).normalize() : new THREE.Vector3(0, .8, .6).normalize();
+    const vf = THREE.MathUtils.degToRad(cam.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
+    const dist = Math.max(s.RX * 1.2 / Math.tan(hf / 2), s.RZ * 1.38 / Math.tan(vf / 2)) * .95;
+    const target = new THREE.Vector3(0, 0, por ? .7 : .55);
+    cam.position.copy(target).addScaledVector(dir, dist);
+    cam.lookAt(target);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+  }
+
+  // ---------- розкладка за view і 2D-сторінкою ----------
+  const hash = s => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; };
+  function layout(v) {
+    const s = S, { THREE } = s, want = new Map();
+    // колода й скид — посередині сукна (статус і таймер 2D стоять нижче, над моєю рукою)
+    s.DECK = s.portrait ? new THREE.Vector3(-1.1, 0, -1.7) : new THREE.Vector3(-1.5, 0, -1.35);
+    s.PILE = s.portrait ? new THREE.Vector3(.75, 0, -1.7) : new THREE.Vector3(.85, 0, -1.35);
+    // скид: 4 останні внахлест праворуч (як у 2D) — видно кут кожної
+    const off = CW * 1.35 * .42;
+    v.top.forEach((c, k) => {
+      const h = hash(c.id);
+      want.set(c.id, { c, pos: s.PILE.clone().add(new THREE.Vector3((k - (v.top.length - 1) / 2) * off, .012 + k * .006, (((h >> 4) & 7) - 3.5) * .01)), rot: { x: 0, y: ((h >> 8) % 12 - 6) / 100, z: 0 }, sc: 1.35, kind: 'pile' });
+    });
+    // моя рука — порядок і стан з 2D-руки
+    const els = [...document.querySelectorAll('#hand .card[data-id]')], n = els.length;
+    const handEl = $('#hand'), active = handEl.classList.contains('active'), covered = document.body.classList.contains('hand-covered');
+    const hc = center(handEl), mk = s.portrait ? 1.5 : 1.35;
+    const zEdge = s.RZ * (s.portrait ? .66 : .62);
+    const z0 = Math.min(zEdge, hc ? ground(hc.x, hc.y).z : zEdge);
+    const maxW = s.portrait ? s.RX * 1.45 : s.RX * 1.3, step = Math.min(CW * mk * .9, n > 1 ? (maxW - CW * mk) / (n - 1) : 0);
+    const tilt = .55;
+    els.forEach((el, k) => {
+      const id = el.dataset.id, c = v.hand.find(h => h.id === id);
+      if (!c) return;
+      const t = n > 1 ? k / (n - 1) - .5 : 0, cl = el.classList, hv = s.hover === id;
+      const sel = cl.contains('sel'), ok = cl.contains('ok'), combo = cl.contains('combo');
+      const lift = sel ? .42 : hv && ok ? .2 : combo ? .16 : active && ok ? .1 : hv ? .06 : 0;
+      const pos = new THREE.Vector3((k - (n - 1) / 2) * step, .05 + Math.sin(tilt) * CH * mk / 2 + k * .004 + lift * .5, z0 + t * t * .5 - lift);
+      want.set(id, { c, pos, rot: { x: tilt, y: -t * .18, z: covered ? Math.PI : 0 }, sc: mk, kind: 'mine', el,
+        dim: active && !ok, glow: sel ? 'sel' : combo ? 'combo' : cl.contains('drawn') ? 'drawn' : 'none' });
+    });
+    // 2D-статус і таймер — над моєю рукою (піднята вибрана карта їх не закриває)
+    const topY = screenOf(new THREE.Vector3(0, .05 + Math.sin(tilt) * CH * mk, z0 - Math.cos(tilt) * CH * mk / 2 - .3)).y;
+    const ar = $('#arena').getBoundingClientRect();
+    $('#center').style.paddingBottom = Math.max(4, ar.bottom - topY + 4) + 'px';
+    // суперники — віяло сорочок у бік їхньої таблички
+    v.players.forEach((p, i) => {
+      if (i === v.seat) return;
+      const a = seatAngle(i);
+      if (a == null) return;
+      const cnt = Math.min(p.count, 14), tan = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+      for (let k = 0; k < cnt; k++) {
+        const t = cnt > 1 ? k / (cnt - 1) - .5 : 0;
+        const pos = oval(a, .76).addScaledVector(tan, t * Math.min(2.2, cnt * .2)).setY(.02 + k * .004);
+        want.set(`o${i}:${k}`, { c: null, pos, rot: { x: 0, y: Math.PI / 2 - a + t * .5, z: Math.PI }, sc: .8, kind: 'opp', seat: i });
+      }
+    });
+    return want;
+  }
+
+  function sync(v) {
+    const s = S, { THREE } = s, want = layout(v);
+    const fresh = (v.feed || []).filter(e => !s.seen.has(v.round + ':' + e.seq));
+    (v.feed || []).forEach(e => s.seen.add(v.round + ':' + e.seq));
+    if (s.seen.size > 3000) s.seen.clear();
+    const playedBy = new Map();
+    fresh.forEach(e => { if (e.kind === 'play' && e.cards) e.cards.forEach((c, k) => playedBy.set(c.id, { seat: e.seat, k })); });
+    const deckTop = () => s.DECK.clone().setY((s.deck ? s.deck.geometry.parameters.height : 0) + .01);
+    const first = s.cards.size === 0;
+    let deal = 0;
+    want.forEach((w, id) => {
+      let rec = s.cards.get(id);
+      if (!rec) {
+        let at, delay = 0;
+        if (first) at = w;   // перше відкриття — все одразу на місцях
+        else if (w.kind === 'pile') {
+          const pb = playedBy.get(id), a = pb && pb.seat !== v.seat ? seatAngle(pb.seat) : null;
+          at = a != null ? { pos: oval(a, .76).setY(.3), rot: { x: 0, y: 0, z: Math.PI }, sc: .8 } : { pos: w.pos.clone().setY(.8), rot: w.rot, sc: w.sc };
+          delay = pb ? pb.k * 260 : 0;
+        } else { at = { pos: deckTop(), rot: { x: 0, y: .06, z: Math.PI }, sc: 1.15 }; delay = (deal++) * 110; }
+        rec = makeCard(s, id, w.c, at);
+        if (!first) { moveTo(rec, w, w.kind === 'pile' ? 640 : 560, w.kind === 'pile' ? .9 : .5, delay); return; }
+      }
+      if (w.c && rec.faceMat.map === s.backTex) { rec.faceMat.map = s.faceTex(w.c); rec.faceMat.needsUpdate = true; }
+      rec.faceMat.color.copy(w.dim ? s.DIM : s.BASE);
+      const gc = s.GLOW[w.glow];
+      rec.halo.visible = !!gc; if (gc) rec.halo.material.color.setHex(gc);
+      const wasMine = rec.kind === 'mine';
+      rec.kind = w.kind; rec.el = w.el;
+      moveTo(rec, w, w.kind === 'pile' ? 640 : 280, w.kind === 'pile' && wasMine ? .9 : 0, w.kind === 'pile' ? (playedBy.get(id) || { k: 0 }).k * 260 : 0);
+    });
+    s.cards.forEach((rec, id) => { if (!want.has(id)) { s.scene.remove(rec.obj); s.cards.delete(id); } });
+    // колода — брусок, висота за кількістю
+    if (s.deckN !== v.deckCount) {
+      s.deckN = v.deckCount;
+      if (s.deck) s.scene.remove(s.deck);
+      s.deck = null;
+      if (v.deckCount) {
+        const h = Math.max(.01, Math.min(.35, v.deckCount * .006)), side = new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: .8 });
+        s.deck = new THREE.Mesh(new THREE.BoxGeometry(CW * 1.15, h, CH * 1.15), [side, side, new THREE.MeshStandardMaterial({ map: s.backTex, color: 0xd8d5ce, roughness: .65 }), side, side, side]);
+        s.deck.castShadow = s.deck.receiveShadow = true; s.deck.rotation.y = .06;
+        s.scene.add(s.deck);
+      }
+    }
+    if (s.deck) s.deck.position.copy(s.DECK).setY(s.deck.geometry.parameters.height / 2);
+    if (s.deck) s.deck.material[2].emissive = new THREE.Color(v.canDraw ? 0x3a2c06 : 0);
+  }
+
+  // ---------- HTML поверх: очки під моїми картами, лічильник колоди ----------
+  function placeLabels() {
+    const s = S, { THREE } = s, ids = new Set();
+    const covered = document.body.classList.contains('hand-covered');
+    s.cards.forEach((rec, id) => {
+      if (rec.kind !== 'mine' || !rec.el) return;
+      const tag = rec.el.querySelector('.pts-tag');
+      if (!tag || covered) return;
+      ids.add(id);
+      let el = s.pts.get(id);
+      if (!el) { el = document.createElement('div'); s.over.append(el); s.pts.set(id, el); }
+      el.className = 'b3-pts ' + tag.className.replace('pts-tag', '');
+      el.textContent = tag.textContent;
+      const p = screenOf(rec.obj.localToWorld(new THREE.Vector3(0, 0, CH / 2 + .03)));
+      el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+    });
+    s.pts.forEach((el, id) => { if (!ids.has(id)) { el.remove(); s.pts.delete(id); } });
+    let dn = s.over.querySelector('.b3-deck');
+    if (!dn) { dn = document.createElement('div'); dn.className = 'b3-deck'; s.over.append(dn); }
+    const p = screenOf(s.DECK.clone().add(new THREE.Vector3(0, 0, CH * .75)));
+    dn.textContent = $('#deck-n').textContent; dn.style.left = p.x + 'px'; dn.style.top = p.y + 'px';
+  }
+
+  // ---------- миша / дотик: мої карти й колода ----------
+  function bindPointer(s) {
+    const { THREE } = s, ray = new THREE.Raycaster(), m = new THREE.Vector2();
+    const pick = e => {
+      const r = s.rect; if (!r) return null;
+      m.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(m, s.camera);
+      const objs = []; s.cards.forEach(rec => { if (rec.kind === 'mine') objs.push(rec.face, rec.back); });
+      const hit = ray.intersectObjects(objs, false)[0];
+      if (hit) return { id: hit.object.userData.id };
+      if (s.deck && ray.intersectObject(s.deck, false).length) return { deck: true };
+      return null;
+    };
+    s.canvas.addEventListener('pointermove', e => {
+      const p = e.pointerType === 'mouse' ? pick(e) : null, id = p && p.id || null;
+      s.canvas.style.cursor = p && (p.id || (p.deck && lastV && lastV.canDraw)) ? 'pointer' : '';
+      if (id !== s.hover) { s.hover = id; if (lastV) sync(lastV); }
+    });
+    s.canvas.addEventListener('pointerleave', () => { if (s.hover) { s.hover = null; if (lastV) sync(lastV); } });
+    s.canvas.addEventListener('click', e => {
+      const p = pick(e); if (!p) return;
+      if (p.deck) { $('#deck').click(); return; }
+      const el = document.querySelector(`#hand .card[data-id="${CSS.escape(p.id)}"]`);
+      if (el) el.click();   // те саме, що клік по 2D-карті (і «сховані» відкриває теж)
+    });
+    s.canvas.addEventListener('dblclick', e => {
+      const p = pick(e); if (!p || !p.id) return;
+      const el = document.querySelector(`#hand .card[data-id="${CSS.escape(p.id)}"]`);
+      if (el && el.ondblclick) el.ondblclick(e);
+    });
+  }
+
+  function frame() {
+    if (!S) return;
+    if (!SHOT) requestAnimationFrame(frame);
+    const vis = on && $('#game') && !$('#game').classList.contains('hidden');
+    S.canvas.style.display = S.over.style.display = vis ? '' : 'none';
+    if (!vis) return;
+    stepTweens(performance.now());
+    S.renderer.render(S.scene, S.camera);
+    placeLabels();
+  }
+
+  function render(v) {
+    lastV = v;
+    document.body.classList.toggle('b3d', on);
+    if (!on) return;
+    if (!S) {
+      if (!loading) loading = import(THREE_URL).then(THREE => { build(THREE); if (on && lastV) render(lastV); }).catch(() => { loading = null; });
+      return;
+    }
+    resize();
+    sync(v);
+  }
+
+  window.Bridge3D = {
+    get on() { return on; },
+    set(v) { on = !!v; if (!on) $('#center').style.paddingBottom = ''; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* */ } document.body.classList.toggle('b3d', on); if (lastV) render(lastV); },
+    toggle() { this.set(!on); },
+    render,
+  };
+  document.body.classList.toggle('b3d', on);
+})();

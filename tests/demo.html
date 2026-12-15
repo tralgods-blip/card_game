@@ -22,6 +22,7 @@ f.onload = () => {
     d.getElementById('btn-create').click();
     for (let i = 0; i < (+q.get('bots') || 5); i++) w.BridgeDebug.hostAddBot();
     if (q.has('auto')) w.BridgeDebug.H.seats[0].auto = true;   // ?auto — за мене теж грає бот
+    if (w.Bridge3D) w.Bridge3D.set(q.has('3d'));   // ?3d — об'ємний стіл
     if (!q.has('lobby')) w.BridgeDebug.hostStart();
     // ?ccw — хід проти годинникової; ?rev — мій хід, кидаю 9♠ (розворот з анімацією)
     if (q.has('ccw')) { w.BridgeDebug.H.game.dir = -1; w.BridgeDebug.hostChanged(); }

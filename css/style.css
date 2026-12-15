@@ -888,3 +888,20 @@ body.hand-covered #hand .card { transform: none !important; }
 .card.flip-cover::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; border: 3px solid #fff; background: var(--back); }
 .sp-hand.busted .card { filter: brightness(.45) grayscale(.6); translate: -5px 10px; rotate: -5deg; }
 .d-cards.busted .card { filter: brightness(.45) grayscale(.6); translate: -5px -8px; rotate: 5deg; }
+
+/* ---------- Брідж 3D (js/bridge3d.js): сцена під 2D-табличками, 2D-стіл і рука сховані ---------- */
+#btn-3d { font-weight: 800; letter-spacing: .5px; min-width: 40px; }
+body.b3d #btn-3d { color: var(--gold); border-color: rgba(242, 193, 78, .6); }
+#br3d { position: fixed; z-index: 0; display: block; }
+#br3d-ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+body.b3d #arena, body.b3d #me { position: relative; z-index: 1; pointer-events: none; background: none; }
+body.b3d #arena .opp, body.b3d #status, body.b3d #t-info, body.b3d #g-timer, body.b3d #actions, body.b3d #me-line { pointer-events: auto; }
+body.b3d .opp .o-cards, body.b3d #dir-ring { display: none; }
+body.b3d #table { visibility: hidden; position: absolute; }   /* лишається для розмірів (анімації 2D беруть звідти координати) */
+body.b3d #center { justify-content: flex-end; padding-bottom: 4px; background: none !important; box-shadow: none !important; border-color: transparent !important; }
+body.b3d #hand .card, body.b3d #hand .card * { visibility: hidden !important; }
+body.b3d #hand { overflow: hidden; }
+.b3-pts { position: absolute; transform: translate(-50%, 0); font: 900 15px/18px system-ui, sans-serif; color: rgba(255, 255, 255, .4); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.b3-pts.p-mid { color: #8cc4ff; } .b3-pts.p-hi { color: #f2c14e; }
+.b3-pts.p-max { color: #ff5a48; text-shadow: 0 0 8px rgba(255, 90, 70, .6), 0 1px 3px rgba(0, 0, 0, .8); }
+.b3-deck { position: absolute; transform: translate(-50%, 0); font-size: 12px; color: var(--muted); text-shadow: 0 1px 3px #000; white-space: nowrap; }

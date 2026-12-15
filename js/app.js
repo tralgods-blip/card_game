@@ -1638,10 +1638,12 @@
     // анімуємо лише те, що з'явилось зараз (не при першому відкритті столу)
     if (App.animReady && fresh.length && fresh.length <= 20 && !document.hidden) App.animEnd = Date.now() + animateEvents(fresh, v, prevRects);
     App.animReady = true;
+    if (window.Bridge3D) Bridge3D.render(v);
   }
 
   // ---------- анімації: карти літають з колоди в руку, з руки на стіл ----------
   function fly(el, from, to, delay, dur, fade) {
+    if (window.Bridge3D && Bridge3D.on) return Promise.resolve();   // у 3D карти літають на сцені
     el.classList.add('flyer');
     Object.assign(el.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
     el.style.setProperty('--cw', from.width + 'px');
@@ -2058,6 +2060,7 @@
       if (App.sound) ding();
     };
     $('#deck').onclick = () => { if (App.view && App.view.canDraw) act({ type: 'draw' }); };
+    $('#btn-3d').onclick = () => { Bridge3D.toggle(); if (App.view) renderGame(App.view); };
     $('#btn-menu').onclick = () => openInfo('menu');
     $('#btn-games').onclick = () => { if (window.showGames) window.showGames(); };
     // «Ходи» на телефоні — шторка справа
