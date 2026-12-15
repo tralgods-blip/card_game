@@ -126,18 +126,17 @@ body.mf-night .pl.sleep .ph-frame::after { content: 'zZ'; position: absolute; ri
 
 /* я: роль і дії */
 body.mafia #me { grid-area: me; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 14px 12px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); z-index: 5; }
-.role { width: 80px; height: 112px; perspective: 600px; cursor: pointer; flex: none; }
+.role-box { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; flex: none; }
+.role-box.none { display: none; }
+.role { width: 80px; height: 112px; perspective: 600px; }
+.role-cap { font: italic 700 14px Georgia; color: var(--gold); white-space: nowrap; transition: opacity .3s .15s, transform .6s; }
+.role-cap.maf { color: #ff7a68; } .role-cap.dead { color: var(--muted); }
+.role-box.hide .role-cap { opacity: 0; transform: rotateY(90deg); transition: opacity .25s, transform .6s; }
 .role .in { position: relative; width: 100%; height: 100%; transition: transform .6s; transform-style: preserve-3d; }
-.role.hide .in { transform: rotateY(180deg); }
+.role-box.hide .in { transform: rotateY(180deg); }
 .role .f, .role .b { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 5px; box-shadow: 0 6px 14px rgba(0, 0, 0, .6); overflow: hidden; }
 .role .f svg, .rule-roles svg, .deck-grid svg, .end-role svg { display: block; width: 100%; height: 100%; }
 .role .b { transform: rotateY(180deg); background: repeating-linear-gradient(45deg, #5a1610 0 6px, #3d0e0a 6px 12px); border: 3px solid #e8dcc4; }
-.role.none { visibility: hidden; }
-#me .txt { max-width: 470px; min-width: 0; }
-#me .who { font: italic 700 18px Georgia; }
-#me .what { font-size: 13px; color: var(--muted); }
-#me .notes { font-size: 12.5px; margin-top: 3px; }
-#me .notes .n-maf { color: #ff7a68; } #me .notes .n-town { color: #9fd3a8; }
 #actions { display: flex; gap: 8px; flex-wrap: wrap; }
 #actions .btn { font-size: 15px; padding: 9px 16px; }
 #actions .btn.on { background: var(--gold); color: #1a1206; }
@@ -179,8 +178,8 @@ body.mafia .modal { background: #17110b; border: 1px solid rgba(217, 178, 106, .
   #msgs { padding: 5px 10px; gap: 3px; } .msg { font-size: 12.5px; }
   #chat-form { padding: 5px 6px; }
   body.mafia #me { gap: 10px; padding: 6px 8px; justify-content: flex-start; }
-  .role { width: 50px; height: 70px; }
-  #me .who { font-size: 14.5px; } #me .what { font-size: 11px; } #me .notes { font-size: 11px; }
+  .role { width: 50px; height: 70px; } .role-box { gap: 3px; }
+  .role-cap { font-size: 12px; }
   #actions .btn { font-size: 13px; padding: 7px 10px; }
   #paper { padding: 10px 12px 14px; } #paper .mast { font-size: 22px; } #paper h1 { font-size: 19px; }
   #paper .row { grid-template-columns: 86px 1fr; } #paper .pic { height: 100px; } #paper .cols { column-count: 1; font-size: 11.5px; }

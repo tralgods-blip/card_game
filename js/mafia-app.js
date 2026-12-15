@@ -819,19 +819,10 @@
     const role = $('#role');
     role.classList.toggle('none', !r);
     if (r && App.roleShown !== r) { App.roleShown = r; $('#role-f').innerHTML = MafiaCards.svg(r); }
-    $('#who').innerHTML = !p ? '👁 Ви дивитесь гру' : !p.alive ? `Ви вибули <span class="muted">(${E.ROLE_NAME[r].toLowerCase()})</span>` : `Ви — ${E.ROLE_NAME[r]}`;
-    $('#what').textContent = !p ? 'Ролі гравців побачите в кінці.' : !p.alive ? 'Тепер бачите всі ролі й нічні дії. Писати в чат міста не можна.' : DESC[r];
-    const notes = (v.notes || []).filter(n => n.res !== 'visit' || r === 'lover');
-    $('#notes').innerHTML = !notes.length ? '' : notes.map(n => {
-      const nm = esc(plainName(v, n.target));
-      if (n.res === 'mafia') return `<span class="n-maf">Ніч ${n.day}: ${nm} — мафія</span>`;
-      if (n.res === 'town') return `<span class="n-town">Ніч ${n.day}: ${nm} — не мафія</span>`;
-      if (n.res === 'sheriff') return `<span class="n-maf">Ніч ${n.day}: ${nm} — КОМІСАР</span>`;
-      if (n.res === 'no') return `<span>Ніч ${n.day}: ${nm} — не комісар</span>`;
-      if (n.res === 'saved') return `<span class="n-town">Ніч ${n.day}: врятували ${nm}</span>`;
-      if (n.res === 'visit') return `<span>Ніч ${n.day}: були в ${nm}</span>`;
-      return '';
-    }).join(' · ');
+    const cap = $('#who');
+    cap.textContent = !r ? '' : p && !p.alive ? `Вибули · ${E.ROLE_NAME[r].toLowerCase()}` : E.ROLE_NAME[r];
+    cap.className = 'role-cap' + (p && !p.alive ? ' dead' : isM(r) ? ' maf' : '');
+    role.title = r ? `${E.ROLE_NAME[r]}: ${DESC[r]}\nНатисніть — сховати / показати роль` : '';
     // кнопки
     const c = v.can || {}, a = [];
     if (v.phase === 'night' && c.check) a.push(`<button class="btn ${App.mode === 'check' ? 'on' : ''}" data-a="mode">🔍 Перевірка${v.myCheck >= 0 ? ' ✓' : ''}</button>`);
