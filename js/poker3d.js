@@ -158,6 +158,8 @@
     st.children.forEach((c, j) => {
       const L = c.position.clone();
       c.position.copy(from.clone().sub(st.position).divideScalar(k).add(new S.THREE.Vector3(0, L.y, 0)));
+      c.visible = false;   // поки фішка чекає своєї черги, не стоїть в одній точці з іншими (мерехтіло)
+      setTimeout(() => { c.visible = true; }, base + j * 45);
       tween(c, { pos: L }, 340, { delay: base + j * 45, arc: .35 / k });
     });
   }
@@ -170,7 +172,8 @@
     const GATHER = 320, SLIDE = 1100;
     groups.forEach((g, gi) => {
       // купка: кілька стовпчиків щільно один біля одного
-      const heap = g.map((c, j) => { const col = j % 5, row = Math.floor(j / 5), a = col * 1.26; return new THREE.Vector3(col ? Math.cos(a) * .2 : 0, .16 + row * .035, col ? Math.sin(a) * .2 : 0); });   // піднята над картами
+      // купка: центр + 6 стовпчиків навколо, фішки не входять одна в одну (інакше мерехтять)
+      const heap = g.map((c, j) => { const col = j % 7, row = Math.floor(j / 7), a = col * Math.PI / 3; return new THREE.Vector3(col ? Math.cos(a) * CR * 2.15 : 0, .16 + CHT / 2 + row * CHT * 1.02, col ? Math.sin(a) * CR * 2.15 : 0); });   // піднята над картами
       const shift = nT > 1 ? (gi - (nT - 1) / 2) * .55 : 0;
       g.forEach((c, j) => {
         const h0 = heap[j].clone().divideScalar(k).setY(heap[j].y / k); h0.x += shift / k;
@@ -184,7 +187,7 @@
             if (x < 0) return;
             const e = ease(x);
             c.position.set(p0.x + (L.x - p0.x) * e, p0.y + (yTop - p0.y) * sm(0, .5, e), p0.z + (L.z - p0.z) * e);
-            const o = 1 - sm(.45, .95, x); ms.forEach(m => { m.opacity = o; m.depthWrite = o > .98; });
+            const o = 1 - sm(.45, .95, x); ms.forEach(m => { m.opacity = o; });
           }, done: () => { c.visible = false; ms.forEach(m => m.dispose()); } });
         }, GATHER + 140 + g.length * 6);
       });
@@ -537,7 +540,7 @@
         s.bets.set(i, { g: st, amount: amt, at: to });
       } else if (b) {
         s.bets.delete(i);
-        tween(b.g, { pos: s.POT }, 450, { arc: .25, done: () => s.scene.remove(b.g) });
+        tween(b.g, { pos: s.POT.clone().add(new THREE.Vector3(Math.cos(i * 2.4) * .45, 0, Math.sin(i * 2.4) * .25)) }, 450, { arc: .25, done: () => s.scene.remove(b.g) });   // кожна ставка — у свою точку біля банку, щоб стоси не злипались (мерехтіли)
       }
     });
     // банк
