@@ -1169,6 +1169,7 @@
   // вигляд від хоста: залишок часу ходу перераховуємо у свій годинник
   function setView(v) {
     App.view = v;
+    if (window.Anim && Anim.setFast) Anim.setFast(!!v && v.players.length > 0 && v.players.every(p => p.isBot || p.out || p.left || p.alive === false));   // самі боти — усе втричі швидше
     App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
     App.cdUntil = v && v.countdown ? Date.now() + v.countdown : 0;
     // дзинь — коли настав мій хід (один раз на хід)
@@ -1636,9 +1637,9 @@
 
     renderPhaseModal(v);
     // анімуємо лише те, що з'явилось зараз (не при першому відкритті столу)
-    if (App.animReady && fresh.length && fresh.length <= 20 && !document.hidden) App.animEnd = Date.now() + animateEvents(fresh, v, prevRects);
+    if (window.Bridge3D) Bridge3D.render(v);   // спершу 3D розсаджує таблички — бульбашки «+2» з'являються над іменами
+    if (App.animReady && fresh.length && fresh.length <= 20 && !document.hidden) App.animEnd = Date.now() + (window.Anim ? Anim.k(animateEvents(fresh, v, prevRects)) : animateEvents(fresh, v, prevRects));
     App.animReady = true;
-    if (window.Bridge3D) Bridge3D.render(v);
   }
 
   // ---------- анімації: карти літають з колоди в руку, з руки на стіл ----------

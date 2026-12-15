@@ -174,7 +174,8 @@
     if (rec.key === key) return;
     rec.key = key;
     if (!ms) { rec.tw = null; rec.obj.position.copy(w.pos); rec.obj.rotation.set(w.rot.x, w.rot.y, w.rot.z); rec.obj.scale.setScalar(w.sc); return; }
-    rec.tw = { t0: performance.now() + (delay || 0), ms, arc: arc || 0, p0: rec.obj.position.clone(), p1: w.pos.clone(),
+    const K = window.Anim ? Anim.k(1) : 1;
+    rec.tw = { t0: performance.now() + (delay || 0) * K, ms: ms * K, arc: arc || 0, p0: rec.obj.position.clone(), p1: w.pos.clone(),
       r0: rec.obj.rotation.clone(), r1: new THREE.Euler(w.rot.x, w.rot.y, w.rot.z), s0: rec.obj.scale.x, s1: w.sc };
   }
   function stepTweens(now) {
@@ -256,23 +257,31 @@
     // моя рука — порядок і стан з 2D-руки
     const els = [...document.querySelectorAll('#hand .card[data-id]')], n = els.length;
     const handEl = $('#hand'), active = handEl.classList.contains('active'), covered = document.body.classList.contains('hand-covered');
-    const hc = center(handEl), mk = s.portrait ? 1.5 : 1.35;
+    const hc = center(handEl), maxW = s.portrait ? s.RX * 1.45 : s.RX * 1.3;
+    // багато карт — рівний ряд внахлест: від кожної видно ліву смужку з номіналом і мастю (як у 2D); не влазить — карти менші
+    // на телефоні багато карт — два ряди (задній — перша половина), щоб смужки не були вузькими
+    const STRIP = .3, rows = s.portrait && n > 9 ? 2 : 1, perRow = Math.ceil(n / rows);
+    let mk = s.portrait ? 1.5 : 1.35;
+    if (perRow > 1 && CW * mk * (1 + STRIP * (perRow - 1)) > maxW) mk = Math.max(.75, maxW / (CW * (1 + STRIP * (perRow - 1))));
     const zEdge = s.RZ * (s.portrait ? .66 : .62);
     const z0 = Math.min(zEdge, hc ? ground(hc.x, hc.y).z : zEdge);
-    const maxW = s.portrait ? s.RX * 1.45 : s.RX * 1.3, step = Math.min(CW * mk * .9, n > 1 ? (maxW - CW * mk) / (n - 1) : 0);
+    const step = Math.min(CW * mk * .9, perRow > 1 ? (maxW - CW * mk) / (perRow - 1) : 0), dense = step < CW * mk * .6;
+    s.handDense = dense;
     const tilt = .55;
     els.forEach((el, k) => {
       const id = el.dataset.id, c = v.hand.find(h => h.id === id);
       if (!c) return;
-      const t = n > 1 ? k / (n - 1) - .5 : 0, cl = el.classList, hv = s.hover === id;
+      const row = rows > 1 && k >= perRow ? 1 : 0, kr = row ? k - perRow : k, nr = rows > 1 ? (row ? n - perRow : perRow) : n;
+      const zr = rows > 1 ? (row ? 0 : -CH * mk * .5) : 0;
+      const t = nr > 1 ? kr / (nr - 1) - .5 : 0, cl = el.classList, hv = s.hover === id;
       const sel = cl.contains('sel'), ok = cl.contains('ok'), combo = cl.contains('combo');
       const lift = sel ? .24 : hv && ok ? .16 : combo ? .12 : active && ok ? .07 : hv ? .05 : 0;   // вибрана — вище, але не під статус
-      const pos = new THREE.Vector3((k - (n - 1) / 2) * step, .05 + Math.sin(tilt) * CH * mk / 2 + k * .004 + lift * 1.2, z0 + t * t * .5 - lift * .6);
-      want.set(id, { c, pos, rot: { x: tilt, y: -t * .18, z: covered ? Math.PI : 0 }, sc: mk, kind: 'mine', el,
+      const pos = new THREE.Vector3((kr - (nr - 1) / 2) * step, .05 + Math.sin(tilt) * CH * mk / 2 + k * .004 + lift * 1.2, z0 + zr + (dense ? 0 : t * t * .5) - lift * .6);
+      want.set(id, { c, pos, rot: { x: tilt, y: dense ? 0 : -t * .18, z: covered ? Math.PI : 0 }, sc: mk, kind: 'mine', el, back: rows > 1 && !row,
         dim: active && !ok, glow: sel ? 'sel' : combo ? 'combo' : cl.contains('drawn') ? 'drawn' : 'none' });
     });
     // 2D-статус і таймер — над моєю рукою (піднята вибрана карта їх не закриває)
-    const topY = screenOf(new THREE.Vector3(0, .05 + Math.sin(tilt) * CH * mk, z0 - Math.cos(tilt) * CH * mk / 2 - .3)).y;
+    const topY = screenOf(new THREE.Vector3(0, .05 + Math.sin(tilt) * CH * mk, z0 - (rows > 1 ? CH * mk * .5 : 0) - Math.cos(tilt) * CH * mk / 2 - .3)).y;
     const ar = $('#arena').getBoundingClientRect();
     $('#center').style.paddingBottom = Math.max(4, ar.bottom - topY + 4) + 'px';
     // суперники — віяло сорочок у бік їхньої таблички
@@ -320,7 +329,7 @@
     // зіграна карта спершу лягає в скид — лише потім беруть (7, 8, король пік…)
     let pileEnd = 0;
     want.forEach((w, id) => { if (w.kind === 'pile' && !s.cards.has(id)) pileEnd = Math.max(pileEnd, ((playedBy.get(id) || { k: 0 }).k) * 260 + 700); });
-    if (!first && pileEnd) s.pileBusy = now + pileEnd;
+    if (!first && pileEnd) s.pileBusy = now + (window.Anim ? Anim.k(pileEnd) : pileEnd);
     const drawWait = Math.max(0, (s.pileBusy || 0) - now);
     let deal = 0;
     want.forEach((w, id) => {
@@ -341,7 +350,7 @@
       const gc = s.GLOW[w.glow];
       rec.halo.visible = !!gc; if (gc) rec.halo.material.color.setHex(gc);
       const wasMine = rec.kind === 'mine';
-      rec.kind = w.kind; rec.el = w.el;
+      rec.kind = w.kind; rec.el = w.el; rec.backRow = !!w.back;
       moveTo(rec, w, w.kind === 'pile' ? 640 : 280, w.kind === 'pile' && wasMine ? .9 : 0, w.kind === 'pile' ? (playedBy.get(id) || { k: 0 }).k * 260 : 0);
     });
     s.cards.forEach((rec, id) => { if (!want.has(id)) { s.scene.remove(rec.obj); s.cards.delete(id); } });
@@ -394,7 +403,8 @@
       if (!el) { el = document.createElement('div'); s.over.append(el); s.pts.set(id, el); }
       el.className = 'b3-pts ' + tag.className.replace('pts-tag', '');
       el.textContent = tag.textContent;
-      const p = screenOf(rec.obj.localToWorld(new THREE.Vector3(0, 0, CH / 2 + .03)));
+      // задній ряд (телефон) — очки над картою, щоб не лізли на передній ряд
+      const p = screenOf(rec.obj.localToWorld(new THREE.Vector3(s.handDense ? -CW / 2 + .1 : 0, 0, rec.backRow ? -CH / 2 - .17 : CH / 2 + .03)));
       el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
     });
     s.pts.forEach((el, id) => { if (!ids.has(id)) { el.remove(); s.pts.delete(id); } });

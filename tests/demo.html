@@ -27,6 +27,8 @@ f.onload = () => {
     // ?pick — за 2,5 с клацнути першу карту, якою можна ходити (перевірка підсвітки вибору)
     if (q.has('pick')) { const t = setInterval(() => { const c = d.querySelector('#hand.active .card.ok'); if (c) { c.click(); clearInterval(t); } }, 300); }   // ?3d — об'ємний стіл
     if (!q.has('lobby')) w.BridgeDebug.hostStart();
+    // ?many=N — дати мені ще N карт з колоди (перевірка великої руки)
+    if (q.get('many')) { const g = w.BridgeDebug.H.game, me = g.players.findIndex(p => p.name === 'Я'); g.players[me].hand.push(...g.deck.splice(0, +q.get('many'))); w.BridgeDebug.hostChanged(); }
     // ?ccw — хід проти годинникової; ?rev — мій хід, кидаю 9♠ (розворот з анімацією)
     if (q.has('ccw')) { w.BridgeDebug.H.game.dir = -1; w.BridgeDebug.hostChanged(); }
     if (q.has('rev')) {

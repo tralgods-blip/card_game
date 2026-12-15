@@ -290,7 +290,8 @@
   function tween(obj, to, ms, opt = {}) {
     const { THREE } = S;
     for (let i = S.tweens.length - 1; i >= 0; i--) if (S.tweens[i].obj === obj) S.tweens.splice(i, 1);
-    S.tweens.push({ obj, t0: performance.now() + (opt.delay || 0), ms, arc: opt.arc || 0, done: opt.done,
+    const K = window.Anim ? Anim.k(1) : 1;
+    S.tweens.push({ obj, t0: performance.now() + (opt.delay || 0) * K, ms: ms * K, arc: opt.arc || 0, done: opt.done,
       p0: obj.position.clone(), p1: to.pos ? to.pos.clone() : obj.position.clone(),
       r0: obj.rotation.clone(), r1: to.rot ? new THREE.Euler(to.rot.x, to.rot.y, to.rot.z) : obj.rotation.clone() });
   }

@@ -602,6 +602,7 @@
 
   function setView(v) {
     App.view = v;
+    if (window.Anim && Anim.setFast) Anim.setFast(!!v && v.players.length > 0 && v.players.every(p => p.isBot || p.out || p.left || p.alive === false));   // самі боти — усе втричі швидше
     App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
     if (v && v.seat >= 0 && v.turn === v.seat && v.phase === 'play') {
       const key = v.round + ':' + v.turnNo;
@@ -1054,7 +1055,7 @@ ${rd}
     App.gunId = id;
     (App.gunTimers || []).forEach(clearTimeout);
     App.gunTimers = [];
-    const at = (ms, fn) => App.gunTimers.push(setTimeout(() => { if (App.gunId === id) fn(); }, ms));
+    const at = (ms, fn) => App.gunTimers.push(setTimeout(() => { if (App.gunId === id) fn(); }, window.Anim ? Anim.k(ms) : ms));
     document.querySelectorAll('#gun-overlay, .cart-fly').forEach(x => x.remove());
     const p = v.players[e.seat], mine = e.seat === v.seat;
     at(REVEAL_PAUSE, () => {

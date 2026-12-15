@@ -686,6 +686,7 @@
   function setView(v) {
     const prev = App.view;
     App.view = v;
+    if (window.Anim && Anim.setFast) Anim.setFast(!!v && v.players.length > 0 && v.players.every(p => p.isBot || p.out || p.left || p.alive === false));   // самі боти — усе втричі швидше
     App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
     App.partyDeadline = v && v.partyLeft != null ? Date.now() + v.partyLeft : 0;
     const k = myTurnKey(v);

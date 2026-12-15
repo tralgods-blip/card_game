@@ -2,7 +2,8 @@
  * Anim.watchHand(root, sel, key) — карти в руці не стрибають: коли їх стає більше/менше, решта плавно розсувається (FLIP).
  *   root — елемент, який гра перемальовує; sel — карти в ньому; key — атрибут dataset з id карти.
  * Anim.bump(sel) — «мій хід»: карти в руці коротко підстрибують хвилею.
- * Anim.shake(el) — струс (постріл у Брехуні). */
+ * Anim.shake(el) — струс (постріл у Брехуні).
+ * Anim.setFast(v) — за столом самі боти: усі анімації (el.animate, CSS-анімації, 3D) утричі швидші; Anim.k(ms) — затримка з урахуванням цього. */
 (function (root) {
   'use strict';
   const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -46,5 +47,29 @@
     k.push({ translate: '0 0' });
     el.animate(k, { duration: ms, easing: 'linear' });
   }
-  root.Anim = { watchHand, bump, shake };
+  // ---------- швидкий режим (самі боти) ----------
+  let FAST = 1;
+  const origAnimate = Element.prototype.animate;
+  Element.prototype.animate = function (kf, opt) {
+    if (FAST !== 1 && opt != null) {
+      if (typeof opt === 'number') opt = opt / FAST;
+      else { opt = Object.assign({}, opt); if (typeof opt.duration === 'number') opt.duration /= FAST; if (typeof opt.delay === 'number') opt.delay /= FAST; }
+    }
+    return origAnimate.call(this, kf, opt);
+  };
+  let fastLoop = 0;
+  function setFast(on) {
+    const f = on ? 3 : 1;
+    if (f === FAST) return;
+    FAST = f;
+    document.documentElement.classList.toggle('fast-bots', on);
+    clearInterval(fastLoop);
+    // CSS-анімації й переходи — пришвидшуємо через playbackRate
+    const apply = () => { try { document.getAnimations().forEach(a => { if (a.constructor.name !== 'Animation' || a.playbackRate !== 1) a.playbackRate = FAST; }); } catch (e) { /* */ } };
+    apply();
+    if (on) fastLoop = setInterval(apply, 150);
+  }
+  const k = ms => ms / FAST;
+
+  root.Anim = { setFast, k, get fast() { return FAST !== 1; }, watchHand, bump, shake };
 })(window);
