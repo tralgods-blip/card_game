@@ -372,7 +372,7 @@
   function resize() {
     const s = S, { THREE } = s;
     // полотно — над усім столом: від верху арени до низу моєї руки
-    const a = $('#arena').getBoundingClientRect(), m = $('#me').getBoundingClientRect();
+    const a = $(cfg.arena || '#arena').getBoundingClientRect(), m = $('#me').getBoundingClientRect();
     const rect = { left: Math.min(a.left, m.left), top: a.top, width: Math.max(a.right, m.right) - Math.min(a.left, m.left), height: m.bottom - a.top };
     s.rect = rect;
     Object.assign(s.canvas.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
@@ -407,7 +407,7 @@
     if (cfg.table) cfg.table(API, v, want);
     // моя рука — порядок і стан з 2D-руки
     const els = [...document.querySelectorAll('#hand .card[data-id]')], n = els.length;
-    const handEl = $('#hand'), active = handEl.classList.contains('active'), covered = document.body.classList.contains('hand-covered');
+    const handEl = $('#hand') || document.createElement('div'), active = handEl.classList.contains('active'), covered = document.body.classList.contains('hand-covered');
     const hc = center(handEl), maxW = s.portrait ? s.RX * 1.45 : s.RX * 1.3;
     // багато карт — рівний ряд внахлест: від кожної видно ліву смужку з номіналом і мастю (як у 2D); не влазить — карти менші
     // на телефоні багато карт — два ряди (задній — перша половина), щоб смужки не були вузькими
@@ -442,11 +442,12 @@
     });
     // 2D-статус і таймер — над моєю рукою (піднята вибрана карта їх не закриває)
     const topY = screenOf(new THREE.Vector3(0, .05 + Math.sin(tilt) * CH * mk, z0 - (rows > 1 ? CH * mk * .5 : 0) - Math.cos(tilt) * CH * mk / 2 - .3)).y;
-    const ar = $('#arena').getBoundingClientRect();
-    $('#center').style.paddingBottom = Math.max(4, ar.bottom - topY + 4) + 'px';
+    const ar = $(cfg.arena || '#arena').getBoundingClientRect();
+    if ($('#center') && n) $('#center').style.paddingBottom = Math.max(4, ar.bottom - topY + 4) + 'px';
     // суперники — віяло сорочок у бік їхньої таблички
     // кути — у бік табличок; якщо віяла стали б надто тісно — розставляємо рівномірно по колу (у тому ж порядку)
     s.fanGeo = new Map();
+    if (cfg.fans === false) return want;
     const seats = [], N = v.players.length, me = v.seat >= 0 ? v.seat : 0;
     s.seatsMoved = !s.portrait;   // ПК: таблички сидять біля своїх карт; телефон — як у 2D
     if (s.seatsMoved) for (let k = 1; k <= N; k++) { const i = (me + k) % N; if (i !== v.seat) seats.push({ i, p: v.players[i], a: 0 }); }
@@ -504,6 +505,7 @@
           at = a != null ? { pos: oval(a, .76).setY(.3), rot: { x: 0, y: 0, z: Math.PI }, sc: .8 } : { pos: w.pos.clone().setY(.8), rot: w.rot, sc: w.sc };
           delay = pb ? pb.k * 260 : 0;
         } else { at = { pos: deckTop(), rot: { x: 0, y: .06, z: Math.PI }, sc: 1.15 }; delay = drawWait + (deal++) * 110; }
+        if (w.delay != null) delay = w.delay;
         rec = makeCard(s, id, w.c, at);
         if (!first) {
           // у мою руку — окремий політ: злітає з колоди до мене, перевертається в повітрі й м'яко сідає на місце
@@ -680,12 +682,12 @@
   const API = { get S() { return S; }, CW, CH, hash, ground, screenOf, oval, center, fanAngle, makeCard: (id, c, at) => makeCard(S, id, c, at), moveTo };
   const ctl = {
     get on() { return on; },
-    set(v) { on = !!v; if (!on) $('#center').style.paddingBottom = ''; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* */ } document.body.classList.toggle('b3d', on); if (lastV) render(lastV); },
+    set(v) { on = !!v; if (!on && $('#center')) $('#center').style.paddingBottom = ''; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* */ } document.body.classList.toggle('b3d', on); if (lastV) render(lastV); },
     toggle() { this.set(!on); },
     get hq() { return hq; },
     setHQ(v) { hq = !!v; try { localStorage.setItem(HQKEY, hq ? '1' : '0'); } catch (e) { /* */ } if (S) applyQuality(S); if (lastV) render(lastV); },
     render,
-    _s: () => S,   // тести
+    _s: () => S, _api: API,   // тести
   };
   document.body.classList.toggle('b3d', on);
   document.body.classList.toggle('b3d-hq', hq);

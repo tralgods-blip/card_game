@@ -8,8 +8,8 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=135">
-<link rel="stylesheet" href="css/bj.css?v=135">
+<link rel="stylesheet" href="css/style.css?v=136">
+<link rel="stylesheet" href="css/bj.css?v=136">
 </head>
 <body class="bj">
 
@@ -81,6 +81,8 @@
     <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
     <span id="g-round" class="muted"></span>
     <span class="grow"></span>
+    <button id="btn-3d" class="btn small" title="Об’ємний стіл (3D)">3D</button>
+    <button id="btn-hq" class="btn small" title="Гарна графіка (HD): відбиття, ворс сукна, шкіра й лак, чіткіші карти">HD</button>
     <button id="btn-sound" class="btn small icon" title="Звук"></button>
     <button class="btn small host-only" data-open="players">Гравці</button>
     <button class="btn small" data-open="log">Журнал</button>
@@ -179,20 +181,22 @@
   </ul>
 </template>
 
-<script src="js/account.js?v=135"></script>
-<script src="js/roomtime.js?v=135"></script>
-<script src="js/roomsync.js?v=135"></script>
-<script src="js/chat.js?v=135"></script>
+<script src="js/account.js?v=136"></script>
+<script src="js/roomtime.js?v=136"></script>
+<script src="js/roomsync.js?v=136"></script>
+<script src="js/chat.js?v=136"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>window.NET_PREFIX = 'blackjack-cards-ua-';</script>
-<script src="js/bj-engine.js?v=135"></script>
-<script src="js/bj-bot.js?v=135"></script>
-<script src="js/look.js?v=135"></script>
-<script src="js/turn.js?v=135"></script>
-<script src="js/net.js?v=135"></script>
-<script src="js/mirror.js?v=135"></script>
-<script src="js/anim.js?v=135"></script>
-<script src="js/cards.js?v=135"></script>
-<script src="js/bj-app.js?v=135"></script>
+<script src="js/bj-engine.js?v=136"></script>
+<script src="js/bj-bot.js?v=136"></script>
+<script src="js/table3d.js?v=136"></script>
+<script src="js/bj3d.js?v=136"></script>
+<script src="js/look.js?v=136"></script>
+<script src="js/turn.js?v=136"></script>
+<script src="js/net.js?v=136"></script>
+<script src="js/mirror.js?v=136"></script>
+<script src="js/anim.js?v=136"></script>
+<script src="js/cards.js?v=136"></script>
+<script src="js/bj-app.js?v=136"></script>
 </body>
 </html>

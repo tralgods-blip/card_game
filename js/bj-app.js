@@ -862,6 +862,7 @@
     tickTimer();
     renderEnd(v);
     animateCards();
+    if (window.BJ3D) BJ3D.render(v);   // 3D бере місця й час польоту карт з 2D
     if (fresh.length && fresh.length < 60 && !document.hidden) effects(fresh, v);
     App.animReady = true;
   }
@@ -1386,6 +1387,8 @@
       } else if ((g.phase === 'dealer' || g.phase === 'settle') && !H.stepTimer) syncTimers();
     }, 1000);
     $('#btn-menu').onclick = () => openInfo('menu');
+    $('#btn-3d').onclick = () => { BJ3D.toggle(); if (App.view) renderGame(App.view); };
+    $('#btn-hq').onclick = () => BJ3D.setHQ(!BJ3D.hq);
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#bj-ctl').onclick = e => {
       const c = e.target.closest('[data-chip]'); if (c && !c.disabled) { addChip(+c.dataset.chip, c); return; }
