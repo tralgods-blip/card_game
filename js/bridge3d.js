@@ -296,11 +296,12 @@
   const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function stepDraw(rec, t, k) {
     const o = rec.obj, tr = 1 - Math.pow(1 - Math.min(1, k / .82), 3);           // переліт — швидкий старт, плавне гальмування
-    const c = t.ctrl || (t.ctrl = t.p0.clone().lerp(t.p1, .45).add(new S.THREE.Vector3(0, 1.5, .5)));
-    const u = 1 - tr;
-    o.position.set(u * u * t.p0.x + 2 * u * tr * c.x + tr * tr * t.p1.x, u * u * t.p0.y + 2 * u * tr * c.y + tr * tr * t.p1.y, u * u * t.p0.z + 2 * u * tr * c.z + tr * tr * t.p1.z);
+    // кубічна дуга: вгору з колоди → над своїм місцем у руці → опускається на місце згори (по нормалі руки), не крізь інші карти
+    if (!t.c1) { const V = S.THREE.Vector3; t.c1 = t.p0.clone().add(new V(0, 1.6, 0)); t.c2 = t.p1.clone().add(new V(0, Math.cos(t.r1.x), Math.sin(t.r1.x)).multiplyScalar(1.1)); }
+    const u = 1 - tr, b0 = u * u * u, b1 = 3 * u * u * tr, b2 = 3 * u * tr * tr, b3 = tr * tr * tr;
+    o.position.set(b0 * t.p0.x + b1 * t.c1.x + b2 * t.c2.x + b3 * t.p1.x, b0 * t.p0.y + b1 * t.c1.y + b2 * t.c2.y + b3 * t.p1.y, b0 * t.p0.z + b1 * t.c1.z + b2 * t.c2.z + b3 * t.p1.z);
     if (k > .82) o.position.y += Math.sin((k - .82) / .18 * Math.PI) * .045;        // м'який відскок при посадці
-    const f = smooth(.12, .62, k);                                                  // переворот лицем догори
+    const f = smooth(.04, .36, k);                                                  // переворот лицем догори — ще високо в повітрі
     const sway = Math.sin(Math.PI * Math.min(1, k / .9)) * .32 * (1 - k);          // легке закручування в повітрі
     o.rotation.set(t.r0.x + (t.r1.x - t.r0.x) * tr, t.r0.y + (t.r1.y - t.r0.y) * tr + sway, t.r0.z + (t.r1.z - t.r0.z) * f);
     o.scale.setScalar(t.s0 + (t.s1 - t.s0) * tr + Math.sin(Math.PI * tr) * .18 * t.s1);
