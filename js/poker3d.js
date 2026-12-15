@@ -311,6 +311,9 @@
     s.over.classList.toggle('tight', n > 9);
     // карти
     const want = new Map();
+    // черга роздачі, як за справжнім столом: по одній карті кожному, починаючи зліва від кнопки, два кола
+    const dealt = [];
+    for (let j = 1; j <= n; j++) { const i = (v.button + j) % n, q = v.players[i]; if (q && q.inHand && q.hole.length && !q.out && !q.left) dealt.push(i); }
     v.players.forEach((p, i) => {
       if (!p.inHand || !p.hole.length || p.out || p.left) return;
       const a = ang(kOf[i], n), me = i === v.seat;
@@ -329,7 +332,7 @@
           pos = base.add(sd).setY(.01 + k * .004);
           rot = { x: 0, y: Math.PI / 2 - a + (k - .5) * .15, z: c.hidden ? Math.PI : 0 };
         }
-        want.set(c.id, { c, pos, rot, sc, mine: me && !p.folded });
+        want.set(c.id, { c, pos, rot, sc, mine: me && !p.folded, deal: k * dealt.length + Math.max(0, dealt.indexOf(i)) });
       });
     });
     // спільні карти: на широкому столі — рядком; на вертикальному (телефон) — 3 + 2, зате великі
@@ -343,7 +346,7 @@
       want.set(c.id, { c, pos: boardAt(k), rot: { x: 0, y: 0, z: 0 }, sc: bk, ghost: k >= v.board.length });
     });
     const W = v.phase === 'handOver' && v.win;
-    let dealN = 0;
+    let boardN = 0;
     want.forEach((w, id) => {
       let rec = s.cards.get(id), fresh = false;
       if (!rec) { rec = makeCard(s, id); fresh = true; }
@@ -360,8 +363,21 @@
       rec.obj.scale.setScalar(w.sc);
       rec.obj.children.forEach(m => { m.castShadow = !w.mine; });
       if (s.snap) { s.tweens = s.tweens.filter(t => t.obj !== rec.obj); rec.obj.position.copy(w.pos); rec.obj.rotation.set(w.rot.x, w.rot.y, w.rot.z); return; }
-      const delay = fresh ? dealN++ * 110 : 0;
-      tween(rec.obj, { pos: w.pos, rot: w.rot }, fresh ? 520 : 450, { delay, arc: fresh ? .5 : .2 });
+      if (!fresh) { tween(rec.obj, { pos: w.pos, rot: w.rot }, 450, { arc: .2 }); return; }
+      // роздача: карта ковзає від дилера низькою дугою, крутячись; спільні — по черзі й перевертаються в польоті
+      const hole = w.deal != null, delay = hole ? w.deal * 130 : 120 + boardN++ * 170;
+      rec.obj.rotation.y = w.rot.y + (Math.random() < .5 ? -1 : 1) * (2.2 + Math.random());
+      if (w.mine && w.rot.z === 0) {
+        // мої — лягають сорочкою, а коли роздано всім — я їх «підглядаю»: трохи піднімаються й перевертаються
+        const all = dealt.length * 2;
+        const down = { x: w.rot.x, y: w.rot.y, z: Math.PI };
+        tween(rec.obj, { pos: w.pos, rot: down }, 480, { delay, arc: .28, done: () => {
+          const wait = Math.max(120, (all - w.deal - 1) * 130 + 260);
+          setTimeout(() => { if (rec.key === key) tween(rec.obj, { pos: w.pos, rot: w.rot }, 420, { arc: .55 }); }, wait);
+        } });
+        return;
+      }
+      tween(rec.obj, { pos: w.pos, rot: w.rot }, hole ? 480 : 520, { delay, arc: hole ? .28 : .45 });
     });
     s.cards.forEach((rec, id) => {
       if (want.has(id)) return;
