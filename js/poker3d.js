@@ -375,10 +375,10 @@
           sc = MYK();
           pos = new THREE.Vector3((k - .5) * CW * sc * 1.04, .03 + k * .005, MYZ());
           rot = { x: 0, y: 0, z: (k - .5) * -.06 };
-          if (p.folded) { pos = new THREE.Vector3((k - .5) * .5, .02 + k * .004, s.RZ * .7); rot = { x: 0, y: 0, z: Math.PI }; sc = 1; }
+          if (p.folded) { pos = new THREE.Vector3((k - .5) * .5, .02 + k * .004, s.RZ * .7); rot = { x: 0, y: 0, z: p.shown ? 0 : Math.PI }; sc = 1; }   // пас — сорочкою; «Показати» — лицем
           else if (covered) rot = { x: 0, y: 0, z: Math.PI + (k - .5) * -.06 };
         } else {
-          const base = oval(a, .76), sd = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar((k - .5) * .42 * oppK);
+          const base = oval(a, .76), sd = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar((k - .5) * (c.hidden ? .42 : .78) * oppK);   // відкриті — ширше, щоб нижню карту було видно
           pos = base.add(sd).setY(.01 + k * .004);
           rot = { x: 0, y: Math.PI / 2 - a + (k - .5) * .15, z: c.hidden ? Math.PI : 0 };
         }

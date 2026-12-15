@@ -28,6 +28,7 @@ body.pk #status { min-height: 22px; font-size: 15px; }
 .pk-hole.empty { height: 0; }
 .pk-hole > .card, .pk-hole > .back { position: absolute; top: 0; left: calc(var(--n) * var(--cw) * .62); transform: rotate(calc((var(--n) - .5) * 8deg)); transition: filter .3s, transform .3s, box-shadow .3s; }
 .pk-hole.folded > * { opacity: .25; filter: grayscale(1); transform: translateY(6px) rotate(calc((var(--n) - .5) * 8deg)); }
+.pk-seat.me .pk-hole.folded > .back { opacity: .75; filter: none; }   /* мої після паса — сорочкою, видно, що скинув */
 .pk-seat .sp-plate { min-width: 0; width: 100%; margin-top: 0; padding: 3px 6px; }
 .pk-seat.turn .sp-plate { border-color: var(--gold); box-shadow: 0 0 16px rgba(242, 193, 78, .5); }
 .pk-seat.me .sp-plate { border-color: rgba(255, 90, 90, .55); }

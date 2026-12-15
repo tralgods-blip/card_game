@@ -8,7 +8,7 @@
   const LS_HOST = 'pk.host.v1', LS_CLIENT = 'pk.client.v1', LS_NAME = 'bridge.name', LS_OPTS = 'pk.opts.v1';
   const BOT_NAMES = ['Остап', 'Марта', 'Тарас', 'Ліна', 'Богдан', 'Ярина', 'Назар', 'Олеся', 'Степан', 'Зоряна'];
   const NICK_COLORS = ['#7fd3ff', '#ffd166', '#c39bff', '#7ef29d', '#ff9ff3', '#ffb86b', '#6ee7e7', '#d4f07a', '#a0c4ff', '#f7a6c8'];
-  const TURN_MS = 15000, STREET_MS = 1100, RUNOUT_MS = 1800, SHOW_MS = 7500, FOLD_MS = 5000, STAGGER = 130, FLY_MS = 420;
+  const TURN_MS = 15000, STREET_MS = 1100, RUNOUT_MS = 1800, SHOW_MS = 7500, FOLD_MS = 7000,   /* усі скинули: ~5 с після польоту банку — переможець встигає показати карти */ STAGGER = 130, FLY_MS = 420;
 
   const App = { role: null, code: null, lobby: null, view: null, client: null, netState: '', raiseTo: 0, raiseKey: null,
     cardAnim: new Map(), hidden: new Set(), flipAt: new Map(), queueEnd: 0 };
@@ -867,7 +867,7 @@
     const gone = p.out || p.left || p.broke;
     const many = v.players.length > 10, cw = me ? meCW(G.phone) : (G.phone ? (many ? 26 : 32) : (many ? 38 : 50));   // 11–12 гравців — карти суперників менші, щоб місця не налазили
     const holeCls = c => W.show && !p.folded && v.win.hands[i] ? (W.bestIds.has(c.id) && W.winners.has(i) ? 'best' : 'dim') : '';
-    const hole = p.hole.length && !gone ? `<div class="pk-hole${p.folded && !p.shown ? ' folded' : ''}" style="--cw:${cw}px">${p.hole.map((c, n) => cardHTML(c, holeCls(c), `--n:${n}`)).join('')}</div>` : '<div class="pk-hole empty"></div>';
+    const hole = p.hole.length && !gone ? `<div class="pk-hole${p.folded && !p.shown ? ' folded' : ''}" style="--cw:${cw}px">${(me && p.folded && !p.shown ? p.hole.map(c => ({ id: c.id, hidden: true })) : p.hole).map((c, n) => cardHTML(c, holeCls(c), `--n:${n}`)).join('')}</div>` : '<div class="pk-hole empty"></div>';   // мої після паса — сорочкою догори
     const tag = W.show && v.win.hands[i] && !p.folded ? `<span class="pk-hand ${W.winners.has(i) ? 'win' : ''}">${esc(shortName(v.win.hands[i].name))}</span>`
       : v.phase === 'handOver' && p.shown && p.hole.length && !p.hole[0].hidden ? `<span class="pk-hand ${W.winners.has(i) ? 'win' : 'shown'}">${esc(shortName((E.describe(p.hole, v.board) || { name: 'показав' }).name))}</span>`
       : v.phase === 'handOver' && W.winners.has(i) ? '<span class="pk-hand win">виграш</span>'
@@ -1404,7 +1404,7 @@
     document.addEventListener('click', e => { if (!e.target.closest('#btn-more')) $('#bar-pop').classList.add('hidden'); }, true);
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#pk-ctl').onclick = e => {
-      const p = e.target.closest('[data-pk]'); if (p && !p.disabled) { pkCmd(p.dataset.pk, p); return; }
+      const p = e.target.closest('[data-pk]'); if (p && !p.disabled) { if (p.dataset.pk === 'show' && window.Cover && Cover.set) Cover.set(false); pkCmd(p.dataset.pk, p); return; }   // показати — і сховані сорочкою теж відкрити
       const pre = e.target.closest('[data-pre]'); if (pre) { preToggle(pre.dataset.pre); return; }
       const pr = e.target.closest('[data-preset]'); if (pr && App.view) { const f = +pr.dataset.preset; setRaise(f ? presetTo(App.view, f) : App.view.can.minTo); return; }
       const st = e.target.closest('[data-step]'); if (st && App.view) { const bb = App.view.blinds.bb; setRaise(App.raiseTo + (+st.dataset.step) * bb); }
