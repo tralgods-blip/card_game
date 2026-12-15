@@ -83,6 +83,8 @@ body.mf-night .pl.sleep .ph-frame::after { content: 'zZ'; position: absolute; ri
 .pl.target .ph-frame { box-shadow: 0 0 0 2px #ff5a48, 0 0 26px rgba(255, 70, 50, .85); }
 .pl.nominee .ph-frame { box-shadow: 0 0 0 2px var(--gold), 0 0 20px rgba(217, 178, 106, .7); }
 .pl.cand .ph-frame { box-shadow: 0 0 0 3px var(--gold), 0 0 26px rgba(217, 178, 106, .85); }
+.pl.picked .ph-frame { box-shadow: 0 0 0 2px #cfd8e6, 0 0 22px rgba(190, 210, 240, .7); }
+#btn-priv.on { background: rgba(217, 178, 106, .18); border-color: var(--gold); }
 .pl.spot .ph-frame { box-shadow: 0 0 0 3px #fff3c4, 0 0 40px rgba(255, 230, 170, .9); }
 .mark { position: absolute; right: -12px; bottom: 8px; font-size: 18px; filter: drop-shadow(0 2px 3px #000); pointer-events: none; }
 .tag { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); font: 700 10px 'Courier New', monospace; padding: 1px 5px; border-radius: 2px; white-space: nowrap; pointer-events: none; }

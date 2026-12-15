@@ -8,8 +8,8 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b0f17">
-<link rel="stylesheet" href="css/style.css?v=142">
-<link rel="stylesheet" href="css/mafia.css?v=142">
+<link rel="stylesheet" href="css/style.css?v=143">
+<link rel="stylesheet" href="css/mafia.css?v=143">
 </head>
 <body class="mafia">
 
@@ -73,6 +73,7 @@
     <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
     <span id="g-round" class="muted"></span>
     <span class="grow"></span>
+    <button id="btn-priv" class="btn small" title="Режим «Поруч»">🙈</button>
     <button id="btn-narr" class="btn small" title="Ведучий читає оголошення вголос">🎙</button>
     <button id="btn-sound" class="btn small icon" title="Звук"></button>
     <button class="btn small host-only" data-open="players">Гравці</button>
@@ -139,23 +140,24 @@
   <h3>Кімната</h3>
   <ul>
     <li>Від 4 до 15 гравців, боти заповнюють стіл. Боти можуть бути «прості» або <b>🧠 ШІ</b> (Gemini): тоді вони самі обговорюють у чаті, відповідають, коли до них звертаються, брешуть за мафію й голосують. Ведучий (🎙) читає оголошення вголос.</li>
+    <li><b>🙈 Сидите поруч?</b> Режим «Поруч» (кнопка 🙈 вгорі, увімкнений одразу): карта ролі лежить сорочкою, своїх, перевірок і чату мафії не видно, а вночі в усіх однаковий екран — кожен торкається якогось фото. Щоб побачити роль і зробити справжній хід, торкніться своєї карти: роль відкриється на 8 секунд (прикрийте екран рукою). Мирні теж «тицяють» уночі — тож сусід не здогадається.</li>
     <li>Кнопка <b>«Гравці»</b> (у хоста): <i>Кікнути</i>, <i>Передати хост</i>, <i>Пауза</i>. Хтось відключився — за нього грає бот.</li>
   </ul>
 </template>
 
-<script src="js/account.js?v=142"></script>
-<script src="js/roomtime.js?v=142"></script>
-<script src="js/roomsync.js?v=142"></script>
-<script src="js/chat.js?v=142"></script>
+<script src="js/account.js?v=143"></script>
+<script src="js/roomtime.js?v=143"></script>
+<script src="js/roomsync.js?v=143"></script>
+<script src="js/chat.js?v=143"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>window.NET_PREFIX = 'mafia-noir-ua-';</script>
-<script src="js/mafia-engine.js?v=142"></script>
-<script src="js/mafia-bot.js?v=142"></script>
-<script src="js/mafia-ai.js?v=142"></script>
-<script src="js/mafia-cards.js?v=142"></script>
-<script src="js/turn.js?v=142"></script>
-<script src="js/net.js?v=142"></script>
-<script src="js/mirror.js?v=142"></script>
-<script src="js/mafia-app.js?v=142"></script>
+<script src="js/mafia-engine.js?v=143"></script>
+<script src="js/mafia-bot.js?v=143"></script>
+<script src="js/mafia-ai.js?v=143"></script>
+<script src="js/mafia-cards.js?v=143"></script>
+<script src="js/turn.js?v=143"></script>
+<script src="js/net.js?v=143"></script>
+<script src="js/mirror.js?v=143"></script>
+<script src="js/mafia-app.js?v=143"></script>
 </body>
 </html>

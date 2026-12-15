@@ -81,6 +81,8 @@
       : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
     b.classList.toggle('off', !App.sound);
     $('#btn-narr').classList.toggle('off', !App.narr);
+    const bp = $('#btn-priv'); bp.textContent = App.priv ? '🙈' : '👁'; bp.classList.toggle('on', App.priv);
+    bp.title = App.priv ? 'Режим «Поруч» увімкнено: роль і нічні дії сховані від сусіда. Натисніть — вимкнути' : 'Граєте поруч? Увімкніть — роль і нічні дії сховаються від сусіда';
     $('#btn-narr').title = App.narr ? 'Ведучий читає вголос — вимкнути' : 'Ведучий мовчить — увімкнути';
   }
   let wakeLock = null;
@@ -636,7 +638,10 @@
   // =====================================================================
   //                                ЧАТ
   // =====================================================================
-  function onChat(list, quiet) { Chat.receive(list, quiet); renderChat(); }
+  function onChat(list, quiet) {
+    if (App.priv) { const t = list.filter(m => m.team != null); if (t.length) Chat.receive(t, true); list = list.filter(m => m.team == null); }
+    Chat.receive(list, quiet); renderChat();
+  }
   function myCanTalk(team) {
     const v = App.view;
     if (!v || v.phase === 'matchOver') return !team;
@@ -652,13 +657,14 @@
     const v = App.view, box = $('#msgs');
     if (!v || !box) return;
     // чат мафії — лише вночі (і лише для живої мафії); вдень усі пишуть у чат міста
-    const maf = isM(v.myRole) && v.players[v.seat] && v.players[v.seat].alive && v.phase === 'night';
+    const hideMaf = masked() && v.phase !== 'matchOver';
+    const maf = isM(v.myRole) && v.players[v.seat] && v.players[v.seat].alive && v.phase === 'night' && !hideMaf;
     App.chan = maf ? 'maf' : 'town';
     const side = $('#side');
     side.classList.toggle('maf', maf);
     $('#chat-h').innerHTML = maf ? '<span>ЧАТ МАФІЇ · 🔒</span>' : '<span>ЧАТ МІСТА</span>';
     const names = new Map(v.players.map((p, i) => [p.name, i]));
-    const items = Chat.history.map(m => ({ ...m })).concat(App.sys).sort((a, b) => a.ts - b.ts).slice(-150);
+    const items = Chat.history.filter(m => !(hideMaf && m.team != null)).map(m => ({ ...m })).concat(App.sys).sort((a, b) => a.ts - b.ts).slice(-150);
     const at = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     box.innerHTML = items.map(m => {
       if (m.sys) return `<div class="msg sys">${m.text}</div>`;
@@ -668,7 +674,7 @@
     }).join('');
     if (at || App.chatJump) box.scrollTop = box.scrollHeight;
     App.chatJump = false;
-    const inp = $('#chat-in'), can = myCanTalk(App.chan === 'maf');
+    const inp = $('#chat-in'), can = myCanTalk(App.chan === 'maf') && !(hideMaf && v.phase === 'night');
     inp.disabled = !can;
     inp.placeholder = can ? (App.chan === 'maf' ? 'Лише своїм…' : 'Написати місту…')
       : v.phase === 'night' && v.players[v.seat] && v.players[v.seat].alive ? 'Ніч — місто спить' : v.phase === 'last' ? 'Останнє слово — лише вигнаному' : v.seat < 0 ? 'Глядачі мовчать' : 'Ви вибули — лише дивитесь';
@@ -758,6 +764,35 @@
   };
   const NIGHT_LINE = { citizen: 'Місто спить…', mafia: 'Прокидається мафія', don: 'Прокидається мафія', sheriff: 'Комісар виходить на справу', doctor: 'Лікар на чергуванні', lover: 'Коханка йде в гості', maniac: 'Маніяк виходить на полювання' };
   const touch = matchMedia('(pointer: coarse)').matches;
+  // режим «Сидимо поруч»: з першого погляду на екран не видно ні ролі, ні своїх, ні нічних дій — усі екрани однакові.
+  // Карта ролі лежить сорочкою; торкнутись її — «підглянути» на 8 с.
+  App.priv = localStorage.getItem('mafia.priv') !== '0';
+  App.peekUntil = 0;
+  const masked = () => App.priv && Date.now() >= App.peekUntil;
+  function maskView(v) {
+    if (!masked() || v.phase === 'matchOver' || v.seat < 0) return v;
+    const night = v.phase === 'night', me = v.players[v.seat];
+    const others = v.players.map((p, i) => i).filter(i => i !== v.seat && v.players[i].alive);
+    return {
+      ...v, masked: true, picked: maskedPick(v),
+      players: v.players.map(p => ({ ...p, role: !p.alive && v.opts.showRoles ? p.role : null, ally: false })),
+      votes: night ? {} : v.votes, myAct: -1, myCheck: -1, acted: null, notes: [],
+      can: night ? (me && me.alive ? { act: others } : {}) : v.can,
+    };
+  }
+  // що підсвічено в замаскованій ночі: свій локальний вибір або справжній нічний хід
+  function maskedPick(v) {
+    if (v.phase !== 'night') return -1;
+    if (App.pick && App.pick.key === v.day) return App.pick.seat;
+    const me = v.seat, real = v.votes && v.votes[me] != null ? v.votes[me] : v.myAct >= 0 ? v.myAct : -1;
+    return real;
+  }
+  function peek(on) {
+    clearTimeout(App.peekT);
+    App.peekUntil = on ? Date.now() + 8000 : 0;
+    if (on) App.peekT = setTimeout(() => { App.peekUntil = 0; if (App.view) renderGame(App.view); }, 8050);
+    if (App.view) renderGame(App.view);
+  }
 
   function phaseTitle(v) {
     if (v.phase === 'night') return `НІЧ ${v.day}`;
@@ -773,6 +808,7 @@
     if (v.paused) return ['Пауза', App.role === 'host' ? '«Гравці» → ▶ Продовжити гру' : 'Чекаємо, поки хост продовжить'];
     if (v.phase === 'matchOver') return [v.result ? { town: 'Перемогло місто', mafia: 'Перемогла мафія', maniac: 'Переміг маніяк' }[v.result.winner] : 'Гру завершено', ''];
     if (v.phase === 'morning') return ['Місто прокидається', ''];
+    if (v.phase === 'night' && v.masked) return ['Місто спить…', `${touch ? 'Торкніться' : 'Натисніть'} свою карту внизу, щоб підглянути роль і зробити хід (8 с). Прикрийте екран від сусіда`];
     if (v.phase === 'night') {
       if (!alive) return [me ? 'Ви вибули' : 'Ніч', me ? 'Ролі всіх відкриті — дивіться, хто кого обирає' : 'Глядачі бачать лише сплячих'];
       const r = v.myRole, line = NIGHT_LINE[r] || 'Місто спить…';
@@ -828,8 +864,9 @@
       const cls = ['pl'];
       if (i === me) cls.push('self');
       if (!p.alive) cls.push('dead');
-      if (night && iAlive && i !== me && !p.ally && p.alive && !(v.seat >= 0 && !myP.alive)) cls.push('sleep');
-      if (night && me >= 0 && !iAlive) { /* вибулий бачить усіх */ } else if (night && me < 0 && p.alive) cls.push('sleep');
+      if (night && (iAlive || v.masked) && i !== me && !p.ally && p.alive) cls.push('sleep');
+      else if (night && me < 0 && p.alive) cls.push('sleep');
+      if (night && v.masked && v.picked === i) cls.push('picked');
       if (p.ally && p.alive) cls.push('ally');
       if (clickable(i)) cls.push('can');
       const vs = votes[i] || [];
@@ -888,10 +925,11 @@
     const cap = $('#who');
     cap.textContent = !r ? '' : p && !p.alive ? `Вибули · ${E.ROLE_NAME[r].toLowerCase()}` : E.ROLE_NAME[r];
     cap.className = 'role-cap' + (p && !p.alive ? ' dead' : isM(r) ? ' maf' : '');
-    role.title = r ? `${E.ROLE_NAME[r]}: ${DESC[r]}\nНатисніть — сховати / показати роль` : '';
+    if (App.priv) role.classList.toggle('hide', masked());
+    role.title = !r ? '' : App.priv ? (masked() ? 'Натисніть — підглянути роль (8 с)' : `${E.ROLE_NAME[r]}: ${DESC[r]}\nНатисніть — сховати`) : `${E.ROLE_NAME[r]}: ${DESC[r]}\nНатисніть — сховати / показати роль`;
     // кнопки
     const c = v.can || {}, a = [];
-    if (v.phase === 'night' && c.check) a.push(`<button class="btn ${App.mode === 'check' ? 'on' : ''}" data-a="mode">🔍 Перевірка${v.myCheck >= 0 ? ' ✓' : ''}</button>`);
+    if (v.phase === 'night' && c.check && !masked()) a.push(`<button class="btn ${App.mode === 'check' ? 'on' : ''}" data-a="mode">🔍 Перевірка${v.myCheck >= 0 ? ' ✓' : ''}</button>`);
     if ((v.phase === 'day' || v.phase === 'revote') && c.vote) a.push(v.votes[me] === -1 ? '<button class="btn" data-a="unvote">Скасувати пропуск</button>' : '<button class="btn" data-a="skip">Пропустити</button>');
     if (v.phase === 'matchOver') a.push('<button class="btn" data-a="end">Підсумок</button>');
     $('#actions').innerHTML = a.join('');
@@ -904,9 +942,11 @@
     if (!night || !v.can || !v.can.check) App.mode = 'kill';
     $('#g-code').textContent = App.code;
     $('#g-round').textContent = `${night ? 'Ніч' : 'День'} ${v.day} · живих ${v.players.filter(p => p.alive).length} з ${v.players.length}`;
-    const [t2, hint] = centerLines(v);
+    const mv = maskView(v);
+    document.body.classList.toggle('mf-masked', !!mv.masked);
+    const [t2, hint] = centerLines(mv);
     $('#c1').textContent = phaseTitle(v); $('#c2').innerHTML = t2; $('#hint').innerHTML = hint;
-    renderPlayers(v);
+    renderPlayers(mv);
     const paper = $('#paper');
     if (v.phase === 'morning' && v.morning && !App.paperHide) { if (paper.classList.contains('hidden') || App.paperKey !== v.day) { paper.innerHTML = paperHTML(v); paper.classList.remove('hidden'); App.paperKey = v.day; } }
     else paper.classList.add('hidden');
@@ -952,7 +992,7 @@
       if (!first) sfx.fanfare();
     }
     // мій вихід уночі — коротке нагадування (раз за ніч)
-    if (v.phase === 'night' && !first && v.can && (v.can.kill || v.can.act)) setTimeout(() => sfx.ding(), 1400);
+    if (v.phase === 'night' && !first && v.seat >= 0 && v.players[v.seat].alive && (App.priv || (v.can && (v.can.kill || v.can.act)))) setTimeout(() => sfx.ding(), 1400);
   }
   function tickTimer() {
     const v = App.view, el = $('#g-timer');
@@ -1044,7 +1084,23 @@
     const v = App.view;
     if (!v || v.paused) return;
     const c = v.can || {}, me = v.seat;
+    if (v.phase === 'night' && masked() && me >= 0 && v.players[me].alive) {
+      if (i === me || !v.players[i].alive) return;
+      const same = maskedPick(v) === i;
+      App.pick = right || same ? { key: v.day, seat: -1 } : { key: v.day, seat: i };
+      if (App.pick.seat < 0) {
+        if (c.kill && v.votes[me] != null) act({ type: 'unvote' });
+        else if (c.act && v.myAct >= 0) act({ type: 'cancel', what: 'act' });
+      } else {
+        sfx.vote();
+        if (c.kill && c.kill.includes(i)) act({ type: 'vote', target: i });
+        else if (c.act && c.act.includes(i)) act({ type: 'night', target: i });
+      }
+      renderGame(v);
+      return;
+    }
     if (v.phase === 'night') {
+      App.pick = null;   // справжній хід (підглянули) — підсвітка далі за ним
       if (App.mode === 'check' && c.check) {
         if (right || v.myCheck === i) { if (v.myCheck === i) act({ type: 'cancel', what: 'check' }); return; }
         if (c.check.includes(i)) { act({ type: 'check', target: i }); sfx.vote(); }
@@ -1127,7 +1183,13 @@
     $('#btn-menu').onclick = () => openInfo('menu');
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#btn-narr').onclick = () => { App.narr = !App.narr; localStorage.setItem(LS_NARR, App.narr ? '1' : '0'); if (!App.narr) try { speechSynthesis.cancel(); } catch (e) { /* */ } else say('Ведучий з вами.'); renderSoundBtn(); };
-    $('#role').onclick = () => $('#role').classList.toggle('hide');
+    $('#role').onclick = () => { if (App.priv) peek(masked()); else $('#role').classList.toggle('hide'); };
+    $('#btn-priv').onclick = () => {
+      App.priv = !App.priv; localStorage.setItem('mafia.priv', App.priv ? '1' : '0');
+      App.peekUntil = 0; $('#role').classList.remove('hide');
+      toast(App.priv ? '🙈 Режим «Поруч»: роль і нічні дії сховані, торкніться карти, щоб підглянути' : '👁 Режим «Поруч» вимкнено: усе видно одразу', 4000);
+      renderSoundBtn(); if (App.view) renderGame(App.view);
+    };
     $('#paper').onclick = () => { App.paperHide = true; $('#paper').classList.add('hidden'); };
     $('#players').addEventListener('click', e => { const p = e.target.closest('.pl'); if (p) clickSeat(+p.dataset.seat, false); });
     $('#players').addEventListener('contextmenu', e => { const p = e.target.closest('.pl'); if (!p) return; e.preventDefault(); clickSeat(+p.dataset.seat, true); });
