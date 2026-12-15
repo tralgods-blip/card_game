@@ -265,7 +265,8 @@
     if (perRow > 1 && CW * mk * (1 + STRIP * (perRow - 1)) > maxW) mk = Math.max(.75, maxW / (CW * (1 + STRIP * (perRow - 1))));
     const zEdge = s.RZ * (s.portrait ? .66 : .62);
     const z0 = Math.min(zEdge, hc ? ground(hc.x, hc.y).z : zEdge);
-    const step = Math.min(CW * mk * .9, perRow > 1 ? (maxW - CW * mk) / (perRow - 1) : 0), dense = step < CW * mk * .6;
+    // завжди віялом внахлест: від кожної карти видно ліву частину з номіналом і мастю
+    const step = CW * mk * STRIP, dense = true, fanA = Math.min(.5, perRow * .045);
     s.handDense = dense;
     const tilt = .55;
     els.forEach((el, k) => {
@@ -276,8 +277,11 @@
       const t = nr > 1 ? kr / (nr - 1) - .5 : 0, cl = el.classList, hv = s.hover === id;
       const sel = cl.contains('sel'), ok = cl.contains('ok'), combo = cl.contains('combo');
       const lift = sel ? .24 : hv && ok ? .16 : combo ? .12 : active && ok ? .07 : hv ? .05 : 0;   // вибрана — вище, але не під статус
-      const pos = new THREE.Vector3((kr - (nr - 1) / 2) * step, .05 + Math.sin(tilt) * CH * mk / 2 + k * .004 + lift * 1.2, z0 + zr + (dense ? 0 : t * t * .5) - lift * .6);
-      want.set(id, { c, pos, rot: { x: tilt, y: dense ? 0 : -t * .18, z: covered ? Math.PI : 0 }, sc: mk, kind: 'mine', el, back: rows > 1 && !row,
+      // віяло в площині руки: краї трохи нижче (дуга), кожна наступна — на волосинку ближче до мене (лежить зверху)
+      const up = new THREE.Vector3(0, Math.sin(tilt), -Math.cos(tilt)), nrm = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt));
+      const pos = new THREE.Vector3((kr - (nr - 1) / 2) * step, .05 + Math.sin(tilt) * CH * mk / 2, z0 + zr)
+        .addScaledVector(up, -t * t * fanA * CH * mk * .9 + lift * 1.1).addScaledVector(nrm, kr * .012 + (row ? .03 : 0));
+      want.set(id, { c, pos, rot: { x: tilt, y: -t * fanA, z: covered ? Math.PI : 0 }, sc: mk, kind: 'mine', el, back: rows > 1 && !row,
         dim: active && !ok, glow: sel ? 'sel' : combo ? 'combo' : cl.contains('drawn') ? 'drawn' : 'none' });
     });
     // 2D-статус і таймер — над моєю рукою (піднята вибрана карта їх не закриває)
@@ -401,7 +405,7 @@
       ids.add(id);
       let el = s.pts.get(id);
       if (!el) { el = document.createElement('div'); s.over.append(el); s.pts.set(id, el); }
-      el.className = 'b3-pts ' + tag.className.replace('pts-tag', '');
+      el.className = 'b3-pts ' + tag.className.replace('pts-tag', '') + (s.pts.size > 10 ? ' tight' : '');
       el.textContent = tag.textContent;
       // задній ряд (телефон) — очки над картою, щоб не лізли на передній ряд
       const p = screenOf(rec.obj.localToWorld(new THREE.Vector3(s.handDense ? -CW / 2 + .1 : 0, 0, rec.backRow ? -CH / 2 - .17 : CH / 2 + .03)));

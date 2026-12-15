@@ -902,6 +902,7 @@ body.b3d #center { justify-content: flex-end; padding-bottom: 4px; background: n
 body.b3d #hand .card, body.b3d #hand .card * { visibility: hidden !important; }
 body.b3d #hand { overflow: hidden; }
 .b3-pts { position: absolute; transform: translate(-50%, 0); font: 900 15px/18px system-ui, sans-serif; color: rgba(255, 255, 255, .4); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.b3-pts.tight { font-size: 11px; }
 .b3-pts.p-mid { color: #8cc4ff; } .b3-pts.p-hi { color: #f2c14e; }
 .b3-pts.p-max { color: #ff5a48; text-shadow: 0 0 8px rgba(255, 90, 70, .6), 0 1px 3px rgba(0, 0, 0, .8); }
 .b3-deck { position: absolute; transform: translate(-50%, 0); font-size: 12px; color: var(--muted); text-shadow: 0 1px 3px #000; white-space: nowrap; }
