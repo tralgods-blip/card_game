@@ -1,0 +1,25 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>cover-click</title></head><body style="margin:0">
+<iframe id="f" style="border:0;width:1280px;height:760px"></iframe>
+<script>
+// ?3d — клацає кнопку «сховати карти» по центру (як миша) кожні 700 мс і пише, що опинилось під курсором і чи перемкнулось
+const q = new URLSearchParams(location.search), f = document.getElementById('f'), log = [];
+f.src = 'poker-demo.html?n=6&street=1' + (q.has('3d') ? '&3d' : '') + (q.get('more') || '');
+f.onload = () => setTimeout(() => {
+  const inner = f.contentDocument.getElementById('f');
+  const w = inner.contentWindow, d = w.document;
+  let n = 0;
+  const t = setInterval(() => {
+    const b = d.getElementById('cover-btn');
+    if (!b || b.classList.contains('hidden')) { log.push('hidden'); }
+    else {
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const hit = d.elementFromPoint(x, y), was = d.body.classList.contains('hand-covered');
+      if (hit) hit.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+      const now = d.body.classList.contains('hand-covered');
+      log.push((hit === b || b.contains(hit) ? 'btn' : 'HIT:' + (hit && (hit.id || hit.className))) + (was !== now ? ' ok' : ' NOCHANGE'));
+    }
+    document.title = log.join(' | ');
+    if (++n >= 12) clearInterval(t);
+  }, 700);
+}, 3000);
+</script></body></html>

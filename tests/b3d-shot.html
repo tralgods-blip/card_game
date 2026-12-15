@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>b3d</title></head><body style="margin:0;background:#000">
+<iframe id="f" style="border:0"></iframe>
+<script>
+const q = new URLSearchParams(location.search), f = document.getElementById('f');
+f.style.width = (q.get('w') || 1280) + 'px'; f.style.height = (q.get('h') || 760) + 'px';
+f.src = '../bridge3d.html?' + (q.get('p') || '');
+</script></body></html>
