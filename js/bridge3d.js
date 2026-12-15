@@ -41,6 +41,7 @@
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = s.ANISO; return t;
     };
     makeCardsKit(s);
+    makeDirRing(s);
     bindPointer(s);
     addEventListener('resize', () => { if (on && lastV) render(lastV); });
     if (SHOT) setInterval(frame, 33); else requestAnimationFrame(frame);
@@ -79,6 +80,31 @@
     wood.position.y = -.5;
     g.add(felt, rail, trim, wood);
     s.scene.add(g); s.table = g;
+  }
+
+  // ---------- напрямок ходу: дві світлі комети біжать по золотому овалу сукна ----------
+  function makeDirRing(s) {
+    const { THREE } = s;
+    const tex = s.canvasTex(64, 64, (x, w) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,236,170,1)'); g.addColorStop(.35, 'rgba(242,193,78,.75)'); g.addColorStop(1, 'rgba(242,193,78,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
+    const geo = new THREE.PlaneGeometry(.26, .26);
+    s.comets = [];
+    for (let c = 0; c < 2; c++) for (let j = 0; j < 26; j++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: Math.pow(1 - j / 26, 1.6) }));
+      m.rotation.x = -Math.PI / 2; m.scale.setScalar(1 - j / 26 * .6);
+      s.scene.add(m); s.comets.push({ m, c, j });
+    }
+    s.dirPhase = 0; s.dirT = performance.now();
+  }
+  function stepDirRing(now) {
+    const s = S, dir = lastV && lastV.dir === -1 ? -1 : 1, dt = Math.min(.1, (now - s.dirT) / 1000);
+    s.dirT = now;
+    // dir 1 — за годинниковою стрілкою, як у 2D (зверху на сукню: кут росте)
+    s.dirPhase += dt * .7 * dir;
+    const ax = s.RX * .6, az = s.RZ * .52;
+    s.comets.forEach(({ m, c, j }) => {
+      const a = s.dirPhase + c * Math.PI - j * .045 * dir;
+      m.position.set(Math.cos(a) * ax, .012, Math.sin(a) * az);
+    });
   }
 
   // ---------- карти ----------
@@ -286,7 +312,12 @@
     const playedBy = new Map();
     fresh.forEach(e => { if (e.kind === 'play' && e.cards) e.cards.forEach((c, k) => playedBy.set(c.id, { seat: e.seat, k })); });
     const deckTop = () => s.DECK.clone().setY((s.deck ? s.deck.geometry.parameters.height : 0) + .01);
-    const first = s.cards.size === 0;
+    const first = s.cards.size === 0, now = performance.now();
+    // зіграна карта спершу лягає в скид — лише потім беруть (7, 8, король пік…)
+    let pileEnd = 0;
+    want.forEach((w, id) => { if (w.kind === 'pile' && !s.cards.has(id)) pileEnd = Math.max(pileEnd, ((playedBy.get(id) || { k: 0 }).k) * 260 + 700); });
+    if (!first && pileEnd) s.pileBusy = now + pileEnd;
+    const drawWait = Math.max(0, (s.pileBusy || 0) - now);
     let deal = 0;
     want.forEach((w, id) => {
       let rec = s.cards.get(id);
@@ -297,7 +328,7 @@
           const pb = playedBy.get(id), a = pb && pb.seat !== v.seat ? fanAngle(pb.seat) : null;
           at = a != null ? { pos: oval(a, .76).setY(.3), rot: { x: 0, y: 0, z: Math.PI }, sc: .8 } : { pos: w.pos.clone().setY(.8), rot: w.rot, sc: w.sc };
           delay = pb ? pb.k * 260 : 0;
-        } else { at = { pos: deckTop(), rot: { x: 0, y: .06, z: Math.PI }, sc: 1.15 }; delay = (deal++) * 110; }
+        } else { at = { pos: deckTop(), rot: { x: 0, y: .06, z: Math.PI }, sc: 1.15 }; delay = drawWait + (deal++) * 110; }
         rec = makeCard(s, id, w.c, at);
         if (!first) { moveTo(rec, w, w.kind === 'pile' ? 640 : 560, w.kind === 'pile' ? .9 : .5, delay); return; }
       }
@@ -388,6 +419,7 @@
     S.canvas.style.display = S.over.style.display = vis ? '' : 'none';
     if (!vis) return;
     stepTweens(performance.now());
+    stepDirRing(performance.now());
     S.renderer.render(S.scene, S.camera);
     placeLabels();
   }

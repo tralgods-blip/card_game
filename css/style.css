@@ -895,7 +895,7 @@ body.b3d #btn-3d { color: var(--gold); border-color: rgba(242, 193, 78, .6); }
 #br3d { position: fixed; z-index: 0; display: block; }
 #br3d-ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 body.b3d #arena, body.b3d #me { position: relative; z-index: 1; pointer-events: none; background: none; }
-body.b3d #arena .opp, body.b3d #status, body.b3d #t-info, body.b3d #g-timer, body.b3d #actions, body.b3d #me-line { pointer-events: auto; }
+body.b3d #arena .opp, body.b3d #actions, body.b3d #me-line { pointer-events: auto; }   /* статус/таймер лежать над моїми картами — кліки проходять крізь них */
 body.b3d .opp .o-cards, body.b3d #dir-ring { display: none; }
 body.b3d #table { visibility: hidden; position: absolute; }   /* лишається для розмірів (анімації 2D беруть звідти координати) */
 body.b3d #center { justify-content: flex-end; padding-bottom: 4px; background: none !important; box-shadow: none !important; border-color: transparent !important; }
