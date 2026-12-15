@@ -46,6 +46,9 @@ body.mf-night .lamp i::after { background: radial-gradient(ellipse 38% 42% at 50
   background: radial-gradient(ellipse at 50% 40%, #4a2e18, #24150a 70%); box-shadow: 0 30px 60px rgba(0, 0, 0, .7), inset 0 0 0 10px #160d06, inset 0 0 60px rgba(0, 0, 0, .7); transition: filter 1.2s; }
 .table::after { content: ''; position: absolute; inset: 18px; border-radius: 50%; border: 1px solid rgba(217, 178, 106, .18); }
 body.mf-night .table { filter: brightness(.55) saturate(.6) hue-rotate(185deg); }
+#mf3d { position: absolute; top: 0; left: 0; pointer-events: none; }
+body.mf3d-on .wall, body.mf3d-on .lamp, body.mf3d-on .table { display: none; }
+#btn-3d.on { background: rgba(217, 178, 106, .25); color: var(--gold); border-color: rgba(217, 178, 106, .5); }
 
 #center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 3; pointer-events: none; width: min(46%, 440px); }
 #center .t1 { font: 700 12px 'Courier New', monospace; letter-spacing: 5px; color: var(--muted); }

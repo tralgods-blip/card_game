@@ -630,11 +630,13 @@
     if (App.client) App.client.close();
     App.client = null; App.role = null; App.view = null; App.lobby = null;
     App.backup = null; App.hostFallback = null; App.hostLostAt = 0;
+    App.pick = null; App.seenVotes = new Set();
     $('#modal-phase').classList.add('hidden'); $('#modal-info').classList.add('hidden');
     document.body.classList.remove('is-host', 'mf-night', 'mf-day');
     history.replaceState(null, '', location.pathname);
     try { speechSynthesis.cancel(); } catch (e) { /* */ }
     keepAwake(false);
+    if (typeof Mafia3D !== 'undefined') Mafia3D.reset();
     renderAll();
   }
   function setView(v) {
@@ -964,6 +966,7 @@
     renderChat();
     tickTimer();
     renderEnd(v);
+    if (typeof Mafia3D !== 'undefined') Mafia3D.render(v);
   }
   // на зміну фази: ведучий, звук, системний рядок у чаті
   function phaseEffects(v) {
@@ -1163,6 +1166,7 @@
     $('#btn-start').onclick = hostStart;
     $('#btn-leave').onclick = leave;
     $('#btn-home').onclick = () => { leave(); location.href = 'index.html?menu'; };
+    const b3d = $('#btn-3d'); if (b3d) b3d.onclick = () => typeof Mafia3D !== 'undefined' && Mafia3D.toggle();
     $('#btn-copy').onclick = () => {
       const url = location.origin + location.pathname + '?room=' + App.code;
       (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Посилання скопійовано'), () => toast(url, 6000));
