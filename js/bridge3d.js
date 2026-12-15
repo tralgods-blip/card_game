@@ -291,10 +291,26 @@
     rec.tw = { t0: performance.now() + (delay || 0) * K, ms: ms * K, arc: arc || 0, p0: rec.obj.position.clone(), p1: w.pos.clone(),
       r0: rec.obj.rotation.clone(), r1: new THREE.Euler(w.rot.x, w.rot.y, w.rot.z), s0: rec.obj.scale.x, s1: w.sc };
   }
+  // політ карти з колоди в мою руку: дуга вгору й до мене, переворот лицем у другій третині, легке збільшення в повітрі,
+  // наприкінці — пом'якшене приземлення з маленьким відскоком і похитуванням
+  const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function stepDraw(rec, t, k) {
+    const o = rec.obj, tr = 1 - Math.pow(1 - Math.min(1, k / .82), 3);           // переліт — швидкий старт, плавне гальмування
+    const c = t.ctrl || (t.ctrl = t.p0.clone().lerp(t.p1, .45).add(new S.THREE.Vector3(0, 1.5, .5)));
+    const u = 1 - tr;
+    o.position.set(u * u * t.p0.x + 2 * u * tr * c.x + tr * tr * t.p1.x, u * u * t.p0.y + 2 * u * tr * c.y + tr * tr * t.p1.y, u * u * t.p0.z + 2 * u * tr * c.z + tr * tr * t.p1.z);
+    if (k > .82) o.position.y += Math.sin((k - .82) / .18 * Math.PI) * .045;        // м'який відскок при посадці
+    const f = smooth(.12, .62, k);                                                  // переворот лицем догори
+    const sway = Math.sin(Math.PI * Math.min(1, k / .9)) * .32 * (1 - k);          // легке закручування в повітрі
+    o.rotation.set(t.r0.x + (t.r1.x - t.r0.x) * tr, t.r0.y + (t.r1.y - t.r0.y) * tr + sway, t.r0.z + (t.r1.z - t.r0.z) * f);
+    o.scale.setScalar(t.s0 + (t.s1 - t.s0) * tr + Math.sin(Math.PI * tr) * .18 * t.s1);
+    if (window.__drawTrace) window.__drawTrace.push([k, o.position.y, o.position.z, o.rotation.z, o.scale.x].map(x => +x.toFixed(2)));   // тести
+  }
   function stepTweens(now) {
     S.cards.forEach(rec => {
       const t = rec.tw; if (!t || now < t.t0) return;
       const k = Math.min(1, (now - t.t0) / t.ms), e = ease(k);
+      if (t.style === 'draw') { stepDraw(rec, t, k); if (k >= 1) rec.tw = null; return; }
       rec.obj.position.lerpVectors(t.p0, t.p1, e);
       if (t.arc) rec.obj.position.y += Math.sin(Math.PI * e) * t.arc;
       rec.obj.rotation.set(t.r0.x + (t.r1.x - t.r0.x) * e, t.r0.y + (t.r1.y - t.r0.y) * e, t.r0.z + (t.r1.z - t.r0.z) * e);
@@ -460,7 +476,11 @@
           delay = pb ? pb.k * 260 : 0;
         } else { at = { pos: deckTop(), rot: { x: 0, y: .06, z: Math.PI }, sc: 1.15 }; delay = drawWait + (deal++) * 110; }
         rec = makeCard(s, id, w.c, at);
-        if (!first) { moveTo(rec, w, w.kind === 'pile' ? 640 : 560, w.kind === 'pile' ? .9 : .5, delay); return; }
+        if (!first) {
+          // у мою руку — окремий політ: злітає з колоди до мене, перевертається в повітрі й м'яко сідає на місце
+          if (w.kind === 'mine') { delay = drawWait + (deal - 1) * 170; moveTo(rec, w, 820, 0, delay); if (rec.tw) rec.tw.style = 'draw'; return; }
+          moveTo(rec, w, w.kind === 'pile' ? 640 : 560, w.kind === 'pile' ? .9 : .5, delay); return;
+        }
       }
       if (w.c) rec.c = w.c;
       if (w.c && rec.faceMat.map === s.backTex) { rec.faceMat.map = s.faceTex(w.c); rec.faceMat.needsUpdate = true; }
@@ -515,7 +535,7 @@
     s.cards.forEach((rec, id) => {
       if (rec.kind !== 'mine' || !rec.el) return;
       const tag = rec.el.querySelector('.pts-tag');
-      if (!tag || covered) return;
+      if (!tag || covered || (rec.tw && rec.tw.style === 'draw')) return;   // очки з'являються, коли карта вже сіла в руку
       ids.add(id);
       let el = s.pts.get(id);
       if (!el) { el = document.createElement('div'); s.over.append(el); s.pts.set(id, el); }
@@ -598,6 +618,7 @@
     get hq() { return hq; },
     setHQ(v) { hq = !!v; try { localStorage.setItem(HQKEY, hq ? '1' : '0'); } catch (e) { /* */ } if (S) applyQuality(S); if (lastV) render(lastV); },
     render,
+    _s: () => S,   // тести
   };
   document.body.classList.toggle('b3d', on);
   document.body.classList.toggle('b3d-hq', hq);
