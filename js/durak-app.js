@@ -326,6 +326,9 @@
     if (w.kind === 'defend' && w.throwers) list.push(...w.throwers);
     return list.filter(autoSeat);
   }
+  // грають лише боти (люди вибули / скинули / вийшли) — усе втричі швидше
+  const botsOnly = () => { const g = H.game; return !!g && g.players.every((p, i) => (H.seats[i] && H.seats[i].kind === 'bot') || p.out || p.left); };
+  const sp = ms => botsOnly() ? ms / 3 : ms;
   function scheduleBot() {
     clearTimeout(H.botTimer);
     H.botTimer = null;
@@ -334,7 +337,7 @@
     const c = botCandidates(g);
     if (!c.length) return;
     const human = c.every(i => H.seats[i].kind === 'human');
-    const delay = 900 + Math.random() * 900 + (human ? 2500 : 0);
+    const delay = sp(900 + Math.random() * 900 + (human ? 2500 : 0));
     H.botTimer = setTimeout(() => {
       const g2 = H.game;
       if (!g2 || g2.phase !== 'play' || H.paused || H.moving) return;

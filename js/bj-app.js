@@ -326,6 +326,9 @@
   // за кого ходить бот: боти; люди офлайн — пропускають ставки, а почату руку за них дограє бот
   const autoSeat = i => { const s = H.seats[i]; return s && (s.kind === 'bot' || (s.kind === 'human' && !s.online)); };
   const dealWait = () => Math.max(0, (H.dealEnd || 0) - Date.now());
+  // грають лише боти (люди вибули / скинули / вийшли) — усе втричі швидше
+  const botsOnly = () => { const g = H.game; return !!g && g.players.every((p, i) => (H.seats[i] && H.seats[i].kind === 'bot') || p.out || p.left); };
+  const sp = ms => botsOnly() ? ms / 3 : ms;
   function scheduleBot() {
     clearTimeout(H.botTimer);
     H.botTimer = null;
@@ -336,10 +339,10 @@
       const k = E.bettors(g).find(x => g.players[x].bet == null && autoSeat(x));
       if (k == null) return;
       i = k;
-      delay = H.seats[i].kind === 'human' ? 6000 : 450 + Math.random() * 700;
+      delay = H.seats[i].kind === 'human' ? 6000 : sp(450 + Math.random() * 700);
     } else if (g.phase === 'play' && autoSeat(g.turn)) {
       i = g.turn;
-      delay = 800 + Math.random() * 900 + (H.seats[i].kind === 'human' ? 3000 : 0) + dealWait();
+      delay = sp(800 + Math.random() * 900 + (H.seats[i].kind === 'human' ? 3000 : 0)) + dealWait();
     } else return;
     H.botTimer = setTimeout(() => {
       const g2 = H.game;
@@ -385,7 +388,7 @@
       }, ms);
     }
     if ((g.phase === 'dealer' || g.phase === 'settle') && !H.stepTimer && !H.paused && !H.moving) {
-      H.stepTimer = setTimeout(hostStep, (g.phase === 'dealer' ? DEALER_STEP_MS : SETTLE_MS) + dealWait());
+      H.stepTimer = setTimeout(hostStep, sp(g.phase === 'dealer' ? DEALER_STEP_MS : SETTLE_MS) + dealWait());
     }
   }
   function hostStep() {

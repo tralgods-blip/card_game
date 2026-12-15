@@ -739,6 +739,8 @@
     clientJoin(st.code, name, true);
   }
 
+  // за столом лише боти — усе втричі швидше
+  const sp = ms => H.seats.length && H.seats.every(isBotSeat) ? ms / 3 : ms;
   function scheduleBot() {
     clearTimeout(H.botTimer);
     H.botTimer = null;
@@ -746,8 +748,8 @@
     if (!g || H.moving || H.paused || g.phase === 'roundOver' || g.phase === 'matchOver') return;
     if (!isBotSeat(H.seats[g.turn])) return;
     // повільно, щоб люди встигали побачити, хто що кинув
-    const delay = (g.phase === 'play' || g.phase === 'cover') ? 1700 + Math.random() * 700 : 1100;
-    H.botTimer = setTimeout(botStep, Math.max(delay, (App.animEnd || 0) - Date.now() + 500));
+    const delay = sp((g.phase === 'play' || g.phase === 'cover') ? 1700 + Math.random() * 700 : 1100);
+    H.botTimer = setTimeout(botStep, Math.max(delay, (App.animEnd || 0) - Date.now() + (sp(1) < 1 ? 150 : 500)));
   }
 
   function botStep() {

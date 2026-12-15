@@ -326,13 +326,16 @@
   // за кого ходить бот: боти; люди офлайн — теж бот, але після паузи (раптом повернуться)
   const autoSeat = i => { const s = H.seats[i]; return s && (s.kind === 'bot' || (s.kind === 'human' && !s.online)); };
   const dealWait = () => Math.max(0, (H.dealEnd || 0) - Date.now());
+  // грають лише боти (люди вибули / скинули / вийшли) — усе втричі швидше
+  const botsOnly = () => { const g = H.game; return !!g && g.players.every((p, i) => (H.seats[i] && H.seats[i].kind === 'bot') || p.out || p.left || !p.inHand || p.folded); };
+  const sp = ms => botsOnly() ? ms / 3 : ms;
   function scheduleBot() {
     clearTimeout(H.botTimer);
     H.botTimer = null;
     const g = H.game;
     if (!g || H.paused || H.moving || g.phase !== 'play' || !autoSeat(g.turn)) return;
     const i = g.turn, key = g.hand + ':' + g.turnNo;
-    const delay = 900 + Math.random() * 1300 + (H.seats[i].kind === 'human' ? 3000 : 0) + dealWait();
+    const delay = sp(900 + Math.random() * 1300 + (H.seats[i].kind === 'human' ? 3000 : 0)) + dealWait();
     H.botTimer = setTimeout(() => {
       const g2 = H.game;
       if (!g2 || H.paused || H.moving || g2.phase !== 'play' || g2.turn !== i || g2.hand + ':' + g2.turnNo !== key || !autoSeat(i)) return;
@@ -374,7 +377,7 @@
     }
     if ((g.phase === 'street' || g.phase === 'handOver') && !H.stepTimer && !H.paused && !H.moving) {
       const ms = g.phase === 'street' ? (g.runout ? RUNOUT_MS : STREET_MS) : (g.win && g.win.showdown ? SHOW_MS : FOLD_MS);
-      H.stepTimer = setTimeout(hostStep, ms + dealWait());
+      H.stepTimer = setTimeout(hostStep, sp(ms) + dealWait());
     }
   }
   function hostStep() {

@@ -307,12 +307,15 @@
 
   // за кого ходить бот: боти, а також люди офлайн (щоб гра не стояла)
   const autoSeat = i => { const s = H.seats[i]; return s && (isBotSeat(s) || (s.kind === 'human' && !s.online)); };
+  // грають лише боти (люди вибули / скинули / вийшли) — усе втричі швидше
+  const botsOnly = () => { const g = H.game; return !!g && g.players.every((p, i) => (H.seats[i] && H.seats[i].kind === 'bot') || !p.alive); };
+  const sp = ms => botsOnly() ? ms / 3 : ms;
   function scheduleBot() {
     clearTimeout(H.botTimer);
     H.botTimer = null;
     const g = H.game;
     if (!g || g.phase !== 'play' || !autoSeat(g.turn) || H.paused || H.moving) return;
-    const delay = 1500 + Math.random() * 1200 + (H.seats[g.turn].kind === 'human' ? 2500 : 0);
+    const delay = sp(1500 + Math.random() * 1200 + (H.seats[g.turn].kind === 'human' ? 2500 : 0));
     H.botTimer = setTimeout(() => {
       const g2 = H.game;
       if (!g2 || g2.phase !== 'play' || !autoSeat(g2.turn) || H.paused) return;
@@ -363,7 +366,7 @@
   }
   function hostChanged() {
     syncTurnTimer();
-    if (H.game && H.game.phase === 'reveal' && !H.revealTimer) H.revealTimer = setTimeout(hostProceed, REVEAL_MS + Math.max(0, ((H.game.reveal && H.game.reveal.shots) || 1) - 1) * 520);   // більше набоїв — довше заряджає
+    if (H.game && H.game.phase === 'reveal' && !H.revealTimer) H.revealTimer = setTimeout(hostProceed, sp(REVEAL_MS + Math.max(0, ((H.game.reveal && H.game.reveal.shots) || 1) - 1) * 520));   // більше набоїв — довше заряджає
     hostSave();
     if (H.game) {
       H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'view', v: gameView(i) }); M().each(i, c => send(c, { t: 'view', v: gameView(i) })); });
