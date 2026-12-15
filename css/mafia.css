@@ -36,11 +36,18 @@ body.mafia .bar-code b { color: var(--gold); }
 .wall { position: absolute; inset: 0; transition: background 1.2s; }
 body.mf-night .wall { background: radial-gradient(ellipse 60% 55% at 50% 48%, rgba(80, 110, 160, .18), transparent 70%), linear-gradient(#0b1220, #05070c); }
 body.mf-day .wall { background: radial-gradient(ellipse 65% 60% at 50% 45%, rgba(255, 220, 160, .26), transparent 72%), linear-gradient(#3a2c1c, #160f08); }
-.lamp { position: absolute; left: 50%; top: 0; width: 2px; height: 8%; background: #222; transform-origin: top; animation: mfSway 6s ease-in-out infinite; z-index: 1; }
-.lamp i { position: absolute; left: -26px; bottom: -14px; width: 54px; height: 22px; border-radius: 50% 50% 6px 6px / 90% 90% 6px 6px; background: linear-gradient(#3b3b3b, #111); }
-.lamp i::after { content: ''; position: absolute; left: 50%; top: 100%; width: 900px; height: 700px; transform: translateX(-50%); pointer-events: none;
-  background: radial-gradient(ellipse 38% 42% at 50% 0, rgba(255, 214, 150, .2), transparent 70%); }
-body.mf-night .lamp i::after { background: radial-gradient(ellipse 38% 42% at 50% 0, rgba(150, 180, 255, .1), transparent 70%); }
+/* Шнур */
+.lamp { position: absolute; left: 50%; top: 0; width: 2px; height: 11%; background: linear-gradient(#2d2d2d, #111); transform-origin: top; animation: mfSway 7s ease-in-out infinite; z-index: 1; margin-left: -1px; }
+/* Трапецієподібний абажур */
+.lamp::before { content: ''; position: absolute; left: 50%; top: calc(100% - 3px); width: 84px; height: 44px; margin-left: -42px; clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); background: linear-gradient(to bottom, #4e2e10 0%, #2a1508 55%, #110903 100%); filter: drop-shadow(0 4px 16px rgba(255, 185, 60, .5)) drop-shadow(0 -1px 4px rgba(200, 155, 30, .2)); }
+/* Лампочка в абажурі */
+.lamp::after { content: ''; position: absolute; left: 50%; top: calc(100% - 7px); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: rgba(255, 248, 200, .95); box-shadow: 0 0 8px 5px rgba(255, 220, 100, .85), 0 0 26px 14px rgba(255, 190, 50, .38); z-index: 2; }
+/* Промінь світла нижче абажура */
+.lamp i { position: absolute; left: 50%; top: 100%; margin-top: 41px; width: 1400px; height: 900px; margin-left: -700px; pointer-events: none; background: radial-gradient(ellipse 36% 44% at 50% 0, rgba(255, 214, 150, .24), transparent 68%); }
+/* Ніч */
+body.mf-night .lamp::before { background: linear-gradient(to bottom, #1e2840 0%, #0d1826 55%, #060c14 100%); filter: drop-shadow(0 4px 16px rgba(130, 170, 255, .4)) drop-shadow(0 -1px 4px rgba(100, 140, 220, .2)); }
+body.mf-night .lamp::after { background: rgba(180, 205, 255, .85); box-shadow: 0 0 8px 5px rgba(140, 180, 255, .75), 0 0 26px 14px rgba(100, 150, 230, .32); }
+body.mf-night .lamp i { background: radial-gradient(ellipse 36% 44% at 50% 0, rgba(150, 180, 255, .12), transparent 68%); }
 @keyframes mfSway { 50% { transform: rotate(1.6deg); } 0%, 100% { transform: rotate(-1.6deg); } }
 .table { position: absolute; left: 50%; top: 50%; width: min(60%, 760px); aspect-ratio: 2.05; transform: translate(-50%, -50%); border-radius: 50%;
   background: radial-gradient(ellipse at 50% 40%, #4a2e18, #24150a 70%); box-shadow: 0 30px 60px rgba(0, 0, 0, .7), inset 0 0 0 10px #160d06, inset 0 0 60px rgba(0, 0, 0, .7); transition: filter 1.2s; }
