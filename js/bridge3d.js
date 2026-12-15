@@ -116,8 +116,13 @@
     s.cardGeo = new THREE.PlaneGeometry(CW, CH);
     s.backMat = new THREE.MeshStandardMaterial({ map: s.backTex, color: 0xd8d5ce, roughness: .65, alphaTest: .5 });
     s.BASE = new THREE.Color(0xcfcbc2); s.DIM = new THREE.Color(0x6e6c66);
-    s.GLOW = { combo: 0x3fdc78, drawn: 0x5aa8ff, sel: 0xf2c14e };
-    s.haloGeo = new THREE.PlaneGeometry(CW * 1.09, CH * 1.065);
+    s.GLOW = { combo: 0x2fbf62, sel: 0xf2b53e };   // щойно взяту не світимо — досить того, що вона трохи піднята
+    // м'яке світіння навколо карти (розмита рамка, прозоре в центрі) — як тінь-обвідка в 2D
+    s.glowTex = s.canvasTex(256, 340, (x, w, h) => {
+      x.shadowColor = '#fff'; x.shadowBlur = 34; x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 10;
+      for (let k = 0; k < 2; k++) { rr(x, 52, 52, w - 104, h - 104, 18); x.stroke(); }
+    });
+    s.haloGeo = new THREE.PlaneGeometry(CW * 1.42, CH * 1.32);
   }
   function makeCard(s, id, c, at) {
     const { THREE } = s, obj = new THREE.Group();
@@ -128,8 +133,8 @@
     face.castShadow = back.castShadow = true;
     face.userData.id = back.userData.id = id;
     // обвідка (вибрана / можна докинути / щойно взята) — кольорова пластина під картою, трохи більша
-    const halo = new THREE.Mesh(s.haloGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, toneMapped: false }));
-    halo.rotation.x = -Math.PI / 2; halo.position.y = .0005; halo.visible = false;
+    const halo = new THREE.Mesh(s.haloGeo, new THREE.MeshBasicMaterial({ map: s.glowTex, color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    halo.rotation.x = -Math.PI / 2; halo.position.y = -.004; halo.visible = false;
     obj.add(face, back, halo);
     obj.position.copy(at.pos); obj.rotation.set(at.rot.x, at.rot.y, at.rot.z); obj.scale.setScalar(at.sc || 1);
     s.scene.add(obj);
@@ -170,6 +175,7 @@
   }
   const center = el => { const r = el && el.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; };
   // кут сидіння на овалі — у бік 2D-таблички
+  function fanAngle(i) { return S.seatA && S.seatA.has(i) ? S.seatA.get(i) : seatAngle(i); }
   function seatAngle(i) {
     const c = center(document.querySelector(`.opp[data-seat="${i}"]`));
     if (!c) return null;
@@ -234,8 +240,8 @@
       if (!c) return;
       const t = n > 1 ? k / (n - 1) - .5 : 0, cl = el.classList, hv = s.hover === id;
       const sel = cl.contains('sel'), ok = cl.contains('ok'), combo = cl.contains('combo');
-      const lift = sel ? .42 : hv && ok ? .2 : combo ? .16 : active && ok ? .1 : hv ? .06 : 0;
-      const pos = new THREE.Vector3((k - (n - 1) / 2) * step, .05 + Math.sin(tilt) * CH * mk / 2 + k * .004 + lift * .5, z0 + t * t * .5 - lift);
+      const lift = sel ? .24 : hv && ok ? .16 : combo ? .12 : active && ok ? .07 : hv ? .05 : 0;   // вибрана — вище, але не під статус
+      const pos = new THREE.Vector3((k - (n - 1) / 2) * step, .05 + Math.sin(tilt) * CH * mk / 2 + k * .004 + lift * 1.2, z0 + t * t * .5 - lift * .6);
       want.set(id, { c, pos, rot: { x: tilt, y: -t * .18, z: covered ? Math.PI : 0 }, sc: mk, kind: 'mine', el,
         dim: active && !ok, glow: sel ? 'sel' : combo ? 'combo' : cl.contains('drawn') ? 'drawn' : 'none' });
     });
@@ -244,15 +250,29 @@
     const ar = $('#arena').getBoundingClientRect();
     $('#center').style.paddingBottom = Math.max(4, ar.bottom - topY + 4) + 'px';
     // суперники — віяло сорочок у бік їхньої таблички
-    v.players.forEach((p, i) => {
-      if (i === v.seat) return;
-      const a = seatAngle(i);
-      if (a == null) return;
-      const cnt = Math.min(p.count, 14), tan = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+    // кути — у бік табличок; якщо віяла стали б надто тісно — розставляємо рівномірно по колу (у тому ж порядку)
+    const seats = [];
+    v.players.forEach((p, i) => { if (i === v.seat) return; let a = seatAngle(i); if (a == null) return; a = ((a - Math.PI / 2) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); seats.push({ i, p, a }); });
+    seats.sort((x, y) => x.a - y.a);
+    const M = seats.length, FREE = .75, gap0 = (2 * Math.PI - 2 * FREE) / Math.max(1, M);
+    if (seats.some((x, k) => k && x.a - seats[k - 1].a < gap0 * .8)) seats.forEach((x, k) => { x.a = FREE + gap0 * (k + .5); });
+    seats.forEach((x, k) => {
+      const prev = k ? x.a - seats[k - 1].a : 2 * x.a, next = k < M - 1 ? seats[k + 1].a - x.a : 2 * (2 * Math.PI - x.a);
+      x.room = Math.min(prev, next, Math.PI);   // кутовий простір до сусідів
+    });
+    s.seatA = new Map(seats.map(x => [x.i, x.a + Math.PI / 2]));
+    const R0 = .76;
+    seats.forEach(({ i, p, a: a0, room }) => {
+      const a = a0 + Math.PI / 2;
+      const r = Math.hypot(Math.cos(a) * s.RX, Math.sin(a) * s.RZ) * R0, arcLen = room * r;   // скільки місця по дузі
+      const sc = Math.max(.5, Math.min(.8, arcLen * .42 / CW));
+      const cnt = Math.min(p.count, arcLen < 1.6 ? 5 : arcLen < 2.6 ? 7 : 14);
+      const width = Math.max(0, Math.min(2.2, cnt * .2 * sc / .8, arcLen * .7 - CW * sc));
+      const tan = new THREE.Vector3(-Math.sin(a) * s.RX, 0, Math.cos(a) * s.RZ).normalize();
       for (let k = 0; k < cnt; k++) {
         const t = cnt > 1 ? k / (cnt - 1) - .5 : 0;
-        const pos = oval(a, .76).addScaledVector(tan, t * Math.min(2.2, cnt * .2)).setY(.02 + k * .004);
-        want.set(`o${i}:${k}`, { c: null, pos, rot: { x: 0, y: Math.PI / 2 - a + t * .5, z: Math.PI }, sc: .8, kind: 'opp', seat: i });
+        const pos = oval(a, R0).addScaledVector(tan, t * width).setY(.02 + k * .004);
+        want.set(`o${i}:${k}`, { c: null, pos, rot: { x: 0, y: Math.PI / 2 - a + t * .3, z: Math.PI }, sc, kind: 'opp', seat: i });
       }
     });
     return want;
@@ -274,7 +294,7 @@
         let at, delay = 0;
         if (first) at = w;   // перше відкриття — все одразу на місцях
         else if (w.kind === 'pile') {
-          const pb = playedBy.get(id), a = pb && pb.seat !== v.seat ? seatAngle(pb.seat) : null;
+          const pb = playedBy.get(id), a = pb && pb.seat !== v.seat ? fanAngle(pb.seat) : null;
           at = a != null ? { pos: oval(a, .76).setY(.3), rot: { x: 0, y: 0, z: Math.PI }, sc: .8 } : { pos: w.pos.clone().setY(.8), rot: w.rot, sc: w.sc };
           delay = pb ? pb.k * 260 : 0;
         } else { at = { pos: deckTop(), rot: { x: 0, y: .06, z: Math.PI }, sc: 1.15 }; delay = (deal++) * 110; }
