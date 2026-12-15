@@ -10,7 +10,7 @@
   let on = false, S = null, loading = null, lastV = null;
   try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* */ }
   const SHOT = /[?&]shot3d/.test(location.search);
-  // «Гарна графіка» (пробна): відбиття оточення, ворс сукна, шкіра й лак бортика, тінь під столом. Кнопка «HQ» у 3D.
+  // «Гарна графіка» (пробна): відбиття оточення, ворс сукна, шкіра й лак бортика, тінь під столом. Кнопка «HD» у 3D.
   let hq = false;
   try { hq = localStorage.getItem(HQKEY) === '1'; } catch (e) { /* */ }   // тести: headless не крутить rAF — кадри по таймеру
 
@@ -99,7 +99,8 @@
     cardQuality(s, s.backMat, true);
     s.cards.forEach(r => {
       cardQuality(s, r.faceMat);
-      r.edge.visible = hq;
+      r.edge.visible = hq && r.ord < 0;
+      if (r.backMine) cardQuality(s, r.backMine, true);
       if (r.c && r.faceMat.map !== s.backTex) r.faceMat.map = s.faceTex(r.c);   // чіткіша / звичайна текстура
     });
     if (s.portrait != null) buildTable(s);
@@ -277,7 +278,7 @@
     cardQuality(s, faceMat);
     obj.position.copy(at.pos); obj.rotation.set(at.rot.x, at.rot.y, at.rot.z); obj.scale.setScalar(at.sc || 1);
     s.scene.add(obj);
-    const rec = { obj, faceMat, face, back, halo, edge, tw: null, key: '', c };
+    const rec = { obj, faceMat, face, back, halo, edge, tw: null, key: '', c, ord: -1 };
     s.cards.set(id, rec);
     return rec;
   }
@@ -305,6 +306,19 @@
     o.rotation.set(t.r0.x + (t.r1.x - t.r0.x) * tr, t.r0.y + (t.r1.y - t.r0.y) * tr + sway, t.r0.z + (t.r1.z - t.r0.z) * f);
     o.scale.setScalar(t.s0 + (t.s1 - t.s0) * tr + Math.sin(Math.PI * tr) * .18 * t.s1);
     if (window.__drawTrace) window.__drawTrace.push([k, o.position.y, o.position.z, o.rotation.z, o.scale.x].map(x => +x.toFixed(2)));   // тести
+  }
+  // моя рука малюється строго по порядку (номер карти в руці), а не за глибиною: кожна наступна лежить поверх попередньої,
+  // тож жодна карта не «провалюється» за інші через нахил віяла
+  function handOrder(rec, ord) {
+    if (rec.ord === ord) return;
+    rec.ord = ord;
+    const mine = ord >= 0, base = 1000 + ord * 3;
+    if (mine && !rec.backMine) { rec.backMine = S.backMat.clone(); rec.backMine.depthTest = false; }
+    rec.faceMat.depthTest = !mine; rec.halo.material.depthTest = !mine;
+    rec.back.material = mine ? rec.backMine : S.backMat;
+    rec.edge.visible = !!S.hq && !mine;   // торець у руці не потрібен — його й так не видно
+    rec.halo.renderOrder = mine ? base : 0;
+    rec.face.renderOrder = rec.back.renderOrder = mine ? base + 1 : 0;
   }
   function stepTweens(now) {
     S.cards.forEach(rec => {
@@ -414,7 +428,7 @@
       { const e = new THREE.Euler(tilt, -t * fanA, 0), q = new THREE.Quaternion().setFromEuler(e); let lo = Infinity;
         for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lo = Math.min(lo, new THREE.Vector3(cx * CW / 2, 0, cz * CH / 2).multiplyScalar(mk).applyQuaternion(q).y);
         if (pos.y + lo < .04) pos.y = .04 - lo; }
-      want.set(id, { c, pos, rot: { x: tilt, y: -t * fanA, z: covered ? Math.PI : 0 }, sc: mk, kind: 'mine', el, back: rows > 1 && !row,
+      want.set(id, { c, pos, rot: { x: tilt, y: -t * fanA, z: covered ? Math.PI : 0 }, sc: mk, kind: 'mine', el, back: rows > 1 && !row, ord: k,
         dim: active && !ok, glow: sel ? 'sel' : combo ? 'combo' : cl.contains('drawn') ? 'drawn' : 'none' });
     });
     // 2D-статус і таймер — над моєю рукою (піднята вибрана карта їх не закриває)
@@ -493,6 +507,7 @@
       rec.halo.visible = !!gc; if (gc) rec.halo.material.color.setHex(gc);
       const wasMine = rec.kind === 'mine';
       rec.kind = w.kind; rec.el = w.el; rec.backRow = !!w.back;
+      handOrder(rec, w.kind === 'mine' ? w.ord : -1);
       moveTo(rec, w, w.kind === 'pile' ? 640 : 280, w.kind === 'pile' && wasMine ? .9 : 0, w.kind === 'pile' ? (playedBy.get(id) || { k: 0 }).k * 260 : 0);
     });
     s.cards.forEach((rec, id) => { if (!want.has(id)) { s.scene.remove(rec.obj); s.cards.delete(id); } });
