@@ -824,6 +824,14 @@
     if (show) winners.forEach(i => (win.hands[i] ? win.hands[i].best : []).forEach(id => bestIds.add(id)));
     // спільні карти
     const bc = $('#pk-board-cards');
+    // розмір спільних карт — щоб влазили в сукно; на вузькому вертикальному столі (телефон) — двома рядами 3 + 2, так карти більші
+    { const fw = G.rx * FX * 2, fh = G.ry * FY * 2, gap = G.phone ? 4 : 6;
+      const def = G.phone ? 46 : Math.max(62, Math.min(78, innerWidth * .058));
+      const one = (fw * .84 - 4 * gap) / 5;
+      const two = G.phone && fh > fw * 1.15 ? Math.min((fw * .8 - 2 * gap) / 3, (fh * .5 - gap) / (2 * 1.42), 72) : 0;
+      const rows2 = two > Math.min(def, one) + 4;
+      bc.classList.toggle('rows2', rows2);
+      bc.style.setProperty('--cw', Math.floor(rows2 ? two : Math.min(def, one)) + 'px'); }
     // усі скинули — показуємо й ті карти, що так і не лягли на стіл (напівпрозорі, з позначкою)
     const rest = v.phase === 'handOver' && v.rest && v.rest.length ? v.rest : [];
     bc.innerHTML = Array.from({ length: 5 }, (_, k) => {

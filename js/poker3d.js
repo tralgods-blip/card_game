@@ -89,7 +89,7 @@
     s.scene.add(g);
     s.table = g;
     s.DEALER = new THREE.Vector3(-RX * .3, .02, -RZ * .22);
-    s.POT = new THREE.Vector3(0, 0, -RZ * .33);
+    s.POT = new THREE.Vector3(0, 0, -RZ * (s.portrait ? .5 : .33));
   }
 
   // ---------- карти ----------
@@ -332,9 +332,15 @@
         want.set(c.id, { c, pos, rot, sc, mine: me && !p.folded });
       });
     });
-    const bk = s.portrait ? 1.3 : 1.6, rest = v.phase === 'handOver' && v.rest ? v.rest : [];
+    // спільні карти: на широкому столі — рядком; на вертикальному (телефон) — 3 + 2, зате великі
+    const bk = s.portrait ? 2.05 : 1.6, rest = v.phase === 'handOver' && v.rest ? v.rest : [];
+    const boardAt = k => {
+      if (!s.portrait) return new THREE.Vector3((k - 2) * (CW * bk + .1), .01, s.RZ * .04);
+      const row = k < 3 ? 0 : 1, dz = (CH * bk + .16) / 2;
+      return new THREE.Vector3((row ? k - 3.5 : k - 1) * (CW * bk + .12), .01, s.RZ * .04 + (row ? dz : -dz));
+    };
     v.board.concat(rest).forEach((c, k) => {
-      want.set(c.id, { c, pos: new THREE.Vector3((k - 2) * (CW * bk + .1), .01, s.RZ * .04), rot: { x: 0, y: 0, z: 0 }, sc: bk, ghost: k >= v.board.length });
+      want.set(c.id, { c, pos: boardAt(k), rot: { x: 0, y: 0, z: 0 }, sc: bk, ghost: k >= v.board.length });
     });
     const W = v.phase === 'handOver' && v.win;
     let dealN = 0;

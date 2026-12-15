@@ -126,6 +126,7 @@ body.is-host .bar #bar-pop [data-open="rules"] { display: block; }
 
 /* усі скинули — карти, що так і не лягли на стіл */
 #pk-board-cards { position: relative; }
+#pk-board-cards.rows2 { flex-wrap: wrap; width: calc(var(--cw) * 3 + 8px); row-gap: 6px; margin: 0 auto; }   /* телефон: 3 + 2 */
 #pk-board-cards .card.pk-rest { opacity: .55; filter: saturate(.6); outline: 2px dashed rgba(242, 193, 78, .7); outline-offset: 2px;
   animation: pkRestIn .45s ease-out both; animation-delay: calc(var(--k, 0) * 140ms + 250ms); }
 #pk-board-cards.has-rest::after { content: 'не викладено на стіл'; position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); white-space: nowrap;
