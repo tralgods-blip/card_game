@@ -677,6 +677,12 @@
   function setView(v) {
     App.view = v;
     App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
+    // пас — мої карти перевертаються сорочкою (через «сховати карти»); нова роздача — знову відкриті
+    if (window.Cover && v && v.seat >= 0) {
+      const mp = v.players[v.seat], key = v.hand + ':' + v.seat;
+      if (mp && mp.folded && !mp.shown && App.foldCovered !== key) { App.foldCovered = key; if (!Cover.on) { App.autoCover = v.hand; Cover.set(true); } }
+      if (App.autoCover != null && App.autoCover !== v.hand) { App.autoCover = null; Cover.set(false); }
+    }
     if (v && v.seat >= 0 && v.phase === 'play' && v.turn === v.seat) {
       const key = v.hand + ':' + v.turnNo;
       if (App.dingKey !== key) { App.dingKey = key; sfx.ding(); setTimeout(() => { if (window.Anim) Anim.bump('.pk-seat.me .pk-hole > .card'); if (window.Poker3D && Poker3D.on) Poker3D.bump(); }, 80); }
@@ -877,7 +883,7 @@
     const gone = p.out || p.left || p.broke;
     const many = v.players.length > 10, cw = me ? meCW(G.phone) : (G.phone ? (many ? 26 : 32) : (many ? 38 : 50));   // 11–12 гравців — карти суперників менші, щоб місця не налазили
     const holeCls = c => W.show && !p.folded && v.win.hands[i] ? (W.bestIds.has(c.id) && W.winners.has(i) ? 'best' : 'dim') : '';
-    const hole = p.hole.length && !gone ? `<div class="pk-hole${p.folded && !p.shown ? ' folded' : ''}" style="--cw:${cw}px">${(me && p.folded && !p.shown ? p.hole.map(c => ({ id: c.id, hidden: true })) : p.hole).map((c, n) => cardHTML(c, holeCls(c), `--n:${n}`)).join('')}</div>` : '<div class="pk-hole empty"></div>';   // мої після паса — сорочкою догори
+    const hole = p.hole.length && !gone ? `<div class="pk-hole${p.folded && !p.shown ? ' folded' : ''}" style="--cw:${cw}px">${p.hole.map((c, n) => cardHTML(c, holeCls(c), `--n:${n}`)).join('')}</div>` : '<div class="pk-hole empty"></div>';   // мої після паса — сорочкою через Cover (кнопка 👁 їх відкриває)
     const tag = W.show && v.win.hands[i] && !p.folded ? `<span class="pk-hand ${W.winners.has(i) ? 'win' : ''}">${esc(shortName(v.win.hands[i].name))}</span>`
       : v.phase === 'handOver' && p.shown && p.hole.length && !p.hole[0].hidden ? `<span class="pk-hand ${W.winners.has(i) ? 'win' : 'shown'}">${esc(shortName((E.describe(p.hole, v.board) || { name: 'показав' }).name))}</span>`
       : v.phase === 'handOver' && W.winners.has(i) ? '<span class="pk-hand win">виграш</span>'

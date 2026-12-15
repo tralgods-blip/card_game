@@ -163,19 +163,23 @@
   }
   // фішки стосу розлітаються по одній до цілей (кілька переможців — по черзі)
   function chipsOut(st, targets) {
-    const k = st.scale.x || 1, last = st.children.length - 1;
-    st.children.slice().reverse().forEach((c, j) => {
-      const t = targets[j % targets.length], jit = new S.THREE.Vector3((Math.random() - .5) * .5, 0, (Math.random() - .5) * .5);
-      const L = t.clone().add(jit).sub(st.position).divideScalar(k); L.y = c.position.y * .3 + .03;
-      tween(c, { pos: L }, 620, { delay: j * 55, arc: .9 / k, done: j === last ? () => setTimeout(() => S.scene.remove(st), 1300) : null });
+    // переможець згрібає банк: фішки зсуваються в купку, і купка повзе по сукні до нього (без підкидання)
+    const { THREE } = S, k = st.scale.x || 1, chips = st.children.slice(), nT = targets.length;
+    const groups = targets.map(() => []);
+    chips.forEach((c, j) => groups[j % nT].push(c));
+    const GATHER = 320, SLIDE = 760;
+    groups.forEach((g, gi) => {
+      // купка: кілька стовпчиків щільно один біля одного
+      const heap = g.map((c, j) => { const col = j % 5, row = Math.floor(j / 5), a = col * 1.26; return new THREE.Vector3(col ? Math.cos(a) * .2 : 0, .02 + row * .035, col ? Math.sin(a) * .2 : 0); });
+      const shift = nT > 1 ? (gi - (nT - 1) / 2) * .55 : 0;
+      g.forEach((c, j) => {
+        const h0 = heap[j].clone().divideScalar(k).setY(heap[j].y / k); h0.x += shift / k;
+        tween(c, { pos: h0 }, GATHER, { delay: j * 6 });
+        const L = targets[gi].clone().sub(st.position).divideScalar(k).add(heap[j].clone().divideScalar(k)); L.y = heap[j].y / k;
+        setTimeout(() => tween(c, { pos: L }, SLIDE, { delay: j * 4, arc: .015 }), GATHER + 140 + g.length * 6);
+      });
     });
-  }
-  // ва-банк: золоте кільце розходиться від стосу
-  function shock(at) {
-    const { THREE } = S, m = new THREE.Mesh(new THREE.RingGeometry(.3, .42, 48),
-      new THREE.MeshBasicMaterial({ color: 0xffc94d, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    m.rotation.x = -Math.PI / 2; m.position.copy(at).setY(.03); S.scene.add(m);
-    S.fx.push({ t0: performance.now(), ms: 750, step: k => { m.scale.setScalar(1 + k * 5); m.material.opacity = .9 * (1 - k); }, done: () => { S.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } });
+    setTimeout(() => S.scene.remove(st), GATHER + 140 + chips.length * 10 + SLIDE + 1100);
   }
   function runFx(now) {
     for (let i = S.fx.length - 1; i >= 0; i--) { const f = S.fx[i], k = Math.min(1, (now - f.t0) / f.ms); f.step(k); if (k >= 1) { S.fx.splice(i, 1); f.done && f.done(); } }
@@ -432,7 +436,7 @@
           sc = MYK();
           pos = new THREE.Vector3((k - .5) * CW * sc * 1.04, .03 + k * .005, MYZ());
           rot = { x: 0, y: 0, z: (k - .5) * -.06 };
-          if (p.folded) { pos = new THREE.Vector3((k - .5) * .5, .02 + k * .004, s.RZ * .7); rot = { x: 0, y: 0, z: p.shown ? 0 : Math.PI }; sc = 1; }   // пас — сорочкою; «Показати» — лицем
+          if (p.folded) { pos = new THREE.Vector3((k - .5) * .5, .02 + k * .004, s.RZ * .7); rot = { x: 0, y: 0, z: covered && !p.shown ? Math.PI : 0 }; sc = 1; }   // пас — сорочкою (Cover); 👁 чи «Показати» — лицем
           else if (covered) rot = { x: 0, y: 0, z: Math.PI + (k - .5) * -.06 };
         } else {
           const base = oval(a, .76), sd = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar((k - .5) * (c.hidden ? .42 : .78) * oppK);   // відкриті — ширше, щоб нижню карту було видно
@@ -519,7 +523,6 @@
           s.allinSeen.add(v.hand + ':' + i);
           st.position.copy(oval(ang(kOf[i], n), .95).setY(.05));
           tween(st, { pos: to }, 650, { arc: .08 });
-          setTimeout(() => shock(to), 600);
         } else chipsIn(st, b ? b.g.position.clone() : oval(ang(kOf[i], n), 1).setY(.25), b ? 0 : 0);
         s.bets.set(i, { g: st, amount: amt, at: to });
       } else if (b) {
