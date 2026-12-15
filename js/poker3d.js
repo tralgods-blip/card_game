@@ -48,6 +48,7 @@
     };
     makeCardsKit(s);
     makeChipsKit(s);
+    makeTurnGlow(s);
     new ResizeObserver(() => resize()).observe(arena);
     resize();
     requestAnimationFrame(frame);
@@ -148,6 +149,31 @@
     const rec = { obj, faceMat, known: null, key: null, mucked: false };
     s.cards.set(id, rec);
     return rec;
+  }
+
+  // ---------- підсвітка того, хто ходить: тепла пляма світла на сукні біля його місця ----------
+  function makeTurnGlow(s) {
+    const { THREE } = s;
+    const tex = s.canvasTex(256, 256, (x, w, h) => {
+      const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.45, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: tex, color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.y = .015; m.renderOrder = 1;
+    s.scene.add(m);
+    s.glow = m;
+  }
+  function glowStep(now) {
+    const s = S, m = s.glow;
+    if (!m) return;
+    const t = s.turnAt;
+    if (t) { if (m.material.opacity < .02) m.position.set(t.x, .015, t.z); else { m.position.x += (t.x - m.position.x) * .15; m.position.z += (t.z - m.position.z) * .15; } }
+    const urgent = (s.timeLeft ?? 1) < 1 / 3, speed = urgent ? 220 : 520;
+    const want = t ? (urgent ? .62 : .45) + Math.sin(now / speed) * (urgent ? .22 : .12) : 0;
+    m.material.opacity += (want - m.material.opacity) * .2;
+    m.material.color.setHex(urgent ? 0xff6a4a : 0xffd27a);
+    m.visible = m.material.opacity > .01;
   }
 
   // ---------- фішки ----------
@@ -423,6 +449,7 @@
     if (v.phase !== 'handOver') s.pot.paid = false;
     s.potText = potNow > 0 ? potNow : W ? W.pots.reduce((t, p) => t + p.amount, 0) : 0;
     labels(v);
+    s.turnAt = v.phase === 'play' && v.turn >= 0 && kOf[v.turn] != null ? oval(ang(kOf[v.turn], n), v.turn === v.seat ? .6 : .7) : null;
     plates(v, ord, kOf);
     mine(v);
     bubbles(v, kOf, n);
@@ -481,7 +508,7 @@
       const hand = W && W.showdown && W.hands[i] && !p.folded ? `<div class="p3-hand${winners.has(i) ? ' win' : ''}">${esc(W.hands[i].name)}</div>`
         : p.allin && p.inHand && !p.folded && v.phase !== 'handOver' ? '<div class="p3-hand ai">ВА-БАНК</div>' : '';
       const html = `${pos}<div class="nm" ${me ? '' : `style="color:${NICK[i % NICK.length]}"`}>${p.isBot ? '🤖 ' : ''}${p.out ? '💀 ' : p.left ? '🚪 ' : ''}${esc(p.name)}</div>`
-        + `<div class="ch">${p.out ? (p.place ? p.place + '-е місце' : 'вибув') : p.broke ? 'без фішок' : fmt(p.chips)}</div>${hand}${turn ? '<div class="p3-tm"></div>' : ''}`;
+        + `<div class="ch">${p.out ? (p.place ? p.place + '-е місце' : 'вибув') : p.broke ? 'без фішок' : fmt(p.chips)}</div>${hand}${turn ? '<div class="p3-ring"></div><div class="p3-tm"></div>' : ''}`;
       if (d._h !== html) { d.innerHTML = html; d._h = html; }
       d.className = 'p3-plate' + (me ? ' me' : '') + (turn ? ' turn' : '') + (p.folded && p.inHand ? ' folded' : '') + (p.out || p.left ? ' out' : '') + (off ? ' off' : '') + (winners.has(i) ? ' win' : '');
       d._k = k; d._n = n; d._me = me;
@@ -496,8 +523,11 @@
       s.potLbl.style.left = q.x + 'px'; s.potLbl.style.top = q.y + 'px'; }
     if (window.Cover && Cover.place && on) Cover.place();
     // таймер ходу — смужка, що скорочується
-    const tm = s.over.querySelector('.p3-tm');
-    if (tm && lastX.deadline) tm.style.transform = `scaleX(${Math.max(0, Math.min(1, (lastX.deadline - Date.now()) / (lastX.turnMs || 15000)))})`;
+    const tm = s.over.querySelector('.p3-tm'), f = lastX.deadline ? Math.max(0, Math.min(1, (lastX.deadline - Date.now()) / (lastX.turnMs || 15000))) : 1;
+    s.timeLeft = f;
+    if (tm) tm.style.transform = `scaleX(${f})`;
+    const tp = s.over.querySelector('.p3-plate.turn');
+    if (tp) { tp.style.setProperty('--left', (f * 360).toFixed(1) + 'deg'); tp.classList.toggle('urgent', f < 1 / 3); }
   }
   function bubbles(v, kOf, n) {
     const s = S, feed = v.feed || [];
@@ -524,6 +554,7 @@
     const now = performance.now();
     runTweens(now);   // не час кадру rAF: він буває раніший за performance.now() — анімації стояли
     camStep(now);
+    glowStep(now);
     if (lastV && document.body.classList.contains('hand-covered') !== S.coveredWas) sync(lastV);
     S.renderer.render(S.scene, S.camera);
     placeUi();
