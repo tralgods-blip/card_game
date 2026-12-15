@@ -579,8 +579,10 @@
       m.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(m, s.camera);
       const objs = []; s.cards.forEach(rec => { if (rec.kind === 'mine') objs.push(rec.face, rec.back); });
-      const hit = ray.intersectObjects(objs, false)[0];
-      if (hit) return { id: hit.object.userData.id };
+      // рука малюється за номером карти, а не за глибиною — тож беремо ту з влучень, що намальована зверху (більший номер)
+      let best = null, bo = -1;
+      ray.intersectObjects(objs, false).forEach(h => { const rec = s.cards.get(h.object.userData.id), o = rec ? rec.ord : -1; if (o > bo) { bo = o; best = h; } });
+      if (best) return { id: best.object.userData.id };
       if (s.deck && ray.intersectObject(s.deck, false).length) return { deck: true };
       return null;
     };

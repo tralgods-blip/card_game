@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>3D: клік по видимій смужці кожної карти руки → та сама 2D-карта</title>
+<style>html,body{margin:0;height:100%}iframe{border:0;width:1300px;height:800px}</style>
+<iframe id="f" src="demo.html?3d&bots=3&many=14&shot3d"></iframe><pre id="out">…</pre>
+<script>
+const f = document.getElementById('f');
+window.onerror = (m) => { document.getElementById('out').textContent = 'ERR ' + m; };
+setTimeout(() => { try {
+  const dw = f.contentWindow, w = dw.document.getElementById('f').contentWindow, d = w.document;
+  setTimeout(() => {
+    setTimeout(() => {
+      const S = w.Bridge3D._s(), T = S.THREE, cv = S.canvas, res = [];
+      let got = null; d.getElementById('hand').addEventListener('click', e => { const c = e.target.closest('.card'); got = c && c.dataset.id; }, true);
+      const recs = [...S.cards.entries()].filter(([, r]) => r.kind === 'mine').sort((a, b) => a[1].ord - b[1].ord);
+      let ok = 0;
+      recs.forEach(([id, r]) => {
+        const p = r.obj.localToWorld(new T.Vector3(-.62 / 2 + .06, 0, -.88 / 2 + .12)).project(S.camera), R = cv.getBoundingClientRect();
+        const x = R.left + (p.x + 1) / 2 * R.width, y = R.top + (1 - p.y) / 2 * R.height;
+        got = null; cv.dispatchEvent(new w.MouseEvent('click', { clientX: x, clientY: y, bubbles: true }));
+        if (got === id) ok++; else res.push(id + '→' + got);
+      });
+      document.getElementById('out').textContent = `CLICK ok=${ok}/${recs.length} ${res.join(' ')}`;
+    }, 3000);
+  }, 1500);
+} catch (e) { document.getElementById('out').textContent = 'ERR ' + e.message; } }, 4000);
+</script>
