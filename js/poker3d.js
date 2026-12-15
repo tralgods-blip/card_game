@@ -167,16 +167,16 @@
     const { THREE } = S, k = st.scale.x || 1, chips = st.children.slice(), nT = targets.length;
     const groups = targets.map(() => []);
     chips.forEach((c, j) => groups[j % nT].push(c));
-    const GATHER = 320, SLIDE = 760;
+    const GATHER = 320, SLIDE = 1100;
     groups.forEach((g, gi) => {
       // купка: кілька стовпчиків щільно один біля одного
-      const heap = g.map((c, j) => { const col = j % 5, row = Math.floor(j / 5), a = col * 1.26; return new THREE.Vector3(col ? Math.cos(a) * .2 : 0, .02 + row * .035, col ? Math.sin(a) * .2 : 0); });
+      const heap = g.map((c, j) => { const col = j % 5, row = Math.floor(j / 5), a = col * 1.26; return new THREE.Vector3(col ? Math.cos(a) * .2 : 0, .16 + row * .035, col ? Math.sin(a) * .2 : 0); });   // піднята над картами
       const shift = nT > 1 ? (gi - (nT - 1) / 2) * .55 : 0;
       g.forEach((c, j) => {
         const h0 = heap[j].clone().divideScalar(k).setY(heap[j].y / k); h0.x += shift / k;
         tween(c, { pos: h0 }, GATHER, { delay: j * 6 });
         const L = targets[gi].clone().sub(st.position).divideScalar(k).add(heap[j].clone().divideScalar(k)); L.y = heap[j].y / k;
-        setTimeout(() => tween(c, { pos: L }, SLIDE, { delay: j * 4, arc: .015 }), GATHER + 140 + g.length * 6);
+        setTimeout(() => tween(c, { pos: L }, SLIDE, { delay: j * 4 }), GATHER + 140 + g.length * 6);
       });
     });
     setTimeout(() => S.scene.remove(st), GATHER + 140 + chips.length * 10 + SLIDE + 1100);
@@ -547,7 +547,8 @@
       const ws = [...new Set(W.pots.flatMap(p => p.winners))], st = s.pot.g;
       s.pot.g = null; s.pot.amount = 0;
       const wk = ws.filter(w => kOf[w] != null);
-      if (wk.length) setTimeout(() => chipsOut(st, wk.map(w => oval(ang(kOf[w], n), w === v.seat ? .7 : .84))), 600);
+      // купка їде над картами і столом аж за край — до низу екрана (для мене) чи за табличку переможця
+      if (wk.length) setTimeout(() => chipsOut(st, wk.map(w => w === v.seat ? new THREE.Vector3(0, 0, s.RZ * 1.9) : oval(ang(kOf[w], n), 1.45))), 600);
       else s.scene.remove(st);
       // табличка переможця спалахує, над нею випливає «+сума»
       if (!s.gainSeen.has(v.hand)) { s.gainSeen.add(v.hand); wk.forEach(w => { const pl = v.players[w]; if (pl.net > 0) setTimeout(() => gain(kOf[w], n, w === v.seat, '+' + fmt(pl.net)), 900); }); }
