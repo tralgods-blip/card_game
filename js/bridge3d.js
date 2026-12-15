@@ -313,8 +313,11 @@
     if (rec.ord === ord) return;
     rec.ord = ord;
     const mine = ord >= 0, base = 1000 + ord * 3;
-    if (mine && !rec.backMine) { rec.backMine = S.backMat.clone(); rec.backMine.depthTest = false; }
-    rec.faceMat.depthTest = !mine; rec.halo.material.depthTest = !mine;
+    // depthTest вимкнений не пише глибину — тоді комети й світіння малювались поверх руки. Тому: тест «завжди» (глибина пишеться),
+    // і вся рука — у прозорому проході, де порядок задає renderOrder: світіння карти → карта → світіння наступної → наступна…
+    const T = S.THREE, setM = (m, on) => { m.depthFunc = on ? T.AlwaysDepth : T.LessEqualDepth; m.transparent = on || m === rec.halo.material; m.needsUpdate = true; };
+    if (mine && !rec.backMine) rec.backMine = S.backMat.clone();
+    setM(rec.faceMat, mine); setM(rec.halo.material, mine); if (rec.backMine) setM(rec.backMine, true);
     rec.back.material = mine ? rec.backMine : S.backMat;
     rec.edge.visible = !!S.hq && !mine;   // торець у руці не потрібен — його й так не видно
     rec.halo.renderOrder = mine ? base : 0;
@@ -505,6 +508,7 @@
       rec.faceMat.color.copy(w.dim ? s.DIM : s.BASE);
       const gc = s.GLOW[w.glow];
       rec.halo.visible = !!gc; if (gc) rec.halo.material.color.setHex(gc);
+      rec.halo.material.opacity = w.kind === 'mine' ? .55 : 1;   // у руці світіння м’якше — не засвічує сусідні карти
       const wasMine = rec.kind === 'mine';
       rec.kind = w.kind; rec.el = w.el; rec.backRow = !!w.back;
       handOrder(rec, w.kind === 'mine' ? w.ord : -1);
@@ -614,8 +618,8 @@
     // «сховати карти» (cover.js) лише міняє клас body — перекладаємо мою руку сорочкою догори / назад
     const cov = document.body.classList.contains('hand-covered');
     if (cov !== S.coveredWas) { S.coveredWas = cov; if (lastV) sync(lastV); }
-    stepTweens(performance.now());
-    stepDirRing(performance.now());
+    // помилка в одній анімації не повинна зупинити малювання всього столу
+    try { stepTweens(performance.now()); stepDirRing(performance.now()); } catch (e) { if (!S.errLogged) { S.errLogged = 1; console.error('[3D]', e); } }
     S.renderer.render(S.scene, S.camera);
     placeLabels();
   }
@@ -625,7 +629,7 @@
     document.body.classList.toggle('b3d', on);
     if (!on) return;
     if (!S) {
-      if (!loading) loading = import(THREE_URL).then(THREE => { build(THREE); if (on && lastV) render(lastV); }).catch(() => { loading = null; });
+      if (!loading) loading = import(THREE_URL).then(THREE => { build(THREE); if (on && lastV) render(lastV); }).catch(e => { console.error('[3D]', e); loading = null; });
       return;
     }
     resize();
