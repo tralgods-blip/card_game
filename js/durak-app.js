@@ -955,6 +955,7 @@
     tickTimer();
     hold('#status'); hold('#actions');
     renderEnd(v);
+    if (window.Durak3D) Durak3D.render(v);   // спершу 3D розсаджує таблички — хмаринки «Беру!/Бито» над іменами
     if (fresh.length && fresh.length < 30 && !document.hidden) animate(fresh, v, prevHand, prevTable);
     App.animReady = true;
   }
@@ -1032,6 +1033,7 @@
   // ---------- анімації ----------
   function fly(el, from, to, delay, dur, rot) {
     el.classList.add('flyer');
+    if (window.Durak3D && Durak3D.on) el.style.visibility = 'hidden';   // у 3D карти літають по столу самі
     Object.assign(el.style, { left: from.left + 'px', top: from.top + 'px', width: to.width + 'px', height: to.height + 'px' });
     el.style.setProperty('--cw', to.width + 'px');
     document.body.appendChild(el);
@@ -1342,6 +1344,8 @@
     };
     setInterval(() => { if (App.role === 'client' && App.backup && App.hostLostAt && Date.now() - App.hostLostAt > 20000) clientFailover(); }, 2000);
     $('#btn-menu').onclick = () => openInfo('menu');
+    $('#btn-3d').onclick = () => { Durak3D.toggle(); if (App.view) renderGame(App.view); };
+    $('#btn-hq').onclick = () => Durak3D.setHQ(!Durak3D.hq);
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#btn-take').onclick = () => act({ type: 'take' });
     $('#btn-pass').onclick = () => act({ type: 'pass' });

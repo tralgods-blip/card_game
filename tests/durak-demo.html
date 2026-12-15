@@ -13,6 +13,7 @@ f.onload = () => {
   const w = f.contentWindow, D = w.DurakDebug, E = D.E, Bot = w.DurakBot;
   w.Account.set('я', '1111', false);
   w.document.getElementById('btn-create').click();
+  if (w.Durak3D) { w.Durak3D.set(q.has('3d')); w.Durak3D.setHQ(q.has('hq')); }   // ?3d — об'ємний стіл, ?hq — HD
   for (let k = 1; k < n; k++) D.hostAddBot();
   if (q.has('lobby')) return;
   D.hostStart();
@@ -82,6 +83,5 @@ f.onload = () => {
     setTimeout(() => w.document.getAnimations().forEach(a => { if (a.effect && a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('chat-say')) { a.pause(); a.currentTime = 1200; } }), 50);
   }, +(q.get('chatAt') || 900));
 };
-if (q.has('w')) { f.style.width = q.get('w') + 'px'; f.style.height = (q.get('h') || 844) + 'px'; }
-f.src = '../durak.html';
+f.src = '../durak.html' + (q.has('shot3d') ? '?shot3d' : '');
 </script></body></html>

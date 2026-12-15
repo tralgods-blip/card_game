@@ -12,6 +12,8 @@ f.onload = () => {
   const w = f.contentWindow, D = w.LiarDebug, E = D.E;
   w.Account.set('я', '1111', false);
   w.document.getElementById('btn-create').click();
+  if (w.Liar3D) { w.Liar3D.set(q.has('3d')); w.Liar3D.setHQ(q.has('hq')); }   // ?3d — об'ємний стіл, ?hq — HD
+  if (q.has('sel')) setTimeout(() => { [...w.document.querySelectorAll('#hand .card.ok')].slice(0, +q.get('sel') || 1).forEach(el => el.click()); }, 400);
   for (let k = 1; k < n; k++) D.hostAddBot();
   D.hostStart();
   const g = D.H.game;
@@ -51,7 +53,7 @@ f.onload = () => {
   }, 500);
 };
 if (q.has('w')) { f.style.width = q.get('w') + 'px'; f.style.height = (q.get('h') || 844) + 'px'; }
-f.src = '../liar.html';
+f.src = '../liar.html' + (q.has('shot3d') ? '?shot3d' : '');
 </script></body></html>
 <script>
 // &newgame — кінець гри, потім «Нова гра»: фінального вікна не має лишитись

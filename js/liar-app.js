@@ -841,6 +841,7 @@
 
     tickTimer();
     renderEnd(v);
+    if (window.Liar3D) Liar3D.render(v0);   // спершу 3D розсаджує таблички — «Брехун!» над іменами
     if (fresh.length && fresh.length < 25 && !document.hidden) animateEvents(fresh, v0, prevRects);
     App.animReady = true;
   }
@@ -880,6 +881,7 @@
   // ---------- анімації: карти летять на стіл; револьвер ----------
   function fly(el, from, to, delay, dur) {
     el.classList.add('flyer');
+    if (window.Liar3D && Liar3D.on) el.style.visibility = 'hidden';   // у 3D карти літають по столу самі
     Object.assign(el.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
     el.style.setProperty('--cw', from.width + 'px');
     document.body.appendChild(el);
@@ -1303,6 +1305,8 @@ ${rd}
     // хост пропав понад 20 с, а в мене його копія гри — підхоплюю гру
     setInterval(() => { if (App.role === 'client' && App.backup && App.hostLostAt && Date.now() - App.hostLostAt > 20000) clientFailover(); }, 2000);
     $('#btn-menu').onclick = () => openInfo('menu');
+    $('#btn-3d').onclick = () => { Liar3D.toggle(); if (App.view) renderGame(App.view); };
+    $('#btn-hq').onclick = () => Liar3D.setHQ(!Liar3D.hq);
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#btn-play').onclick = () => { if (App.sel.length) { act({ type: 'play', cards: App.sel.slice() }); App.sel = []; } };
     $('#btn-call').onclick = () => act({ type: 'call' });
