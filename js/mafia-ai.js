@@ -131,11 +131,11 @@
     return fetch(url.replace(/\/$/, '') + '/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal })
       .then(r => r.json().catch(() => ({ err: 'http' + r.status })))
       .then(r => {
-        if (r && r.ok) { coolUntil = 0; fails = 0; let say = ''; try { say = parse(r.text).say || r.text; } catch (e) { say = r.text; } return { ok: true, ms: Date.now() - t0, say: String(say).slice(0, 120) }; }
+        if (r && r.ok) { coolUntil = 0; fails = 0; let say = ''; try { say = parse(r.text).say || r.text; } catch (e) { say = r.text; } return { ok: true, ms: Date.now() - t0, say: String(say).slice(0, 120), model: r.model || '' }; }
         const e = r && r.err;
         const why = e === 'nokey' ? 'Worker новий, але в ньому нема секрету GEMINI_KEY (Settings → Variables and Secrets).'
           : e === 'limit' ? 'Ліміт запитів вичерпано (Google або 40/хв) — спробуйте за хвилину.'
-          : e === 'ai' ? `Google відповів помилкою${r.status ? ' ' + r.status : ''}${r.msg ? ': ' + r.msg : ''}. ${r.status === 400 || r.status === 403 ? 'Перевірте ключ.' : r.status === 404 ? 'Нема такої моделі — задайте GEMINI_MODEL.' : ''}`
+          : e === 'ai' ? `Google відповів помилкою${r.status ? ' ' + r.status : ''}${r.msg ? ': ' + r.msg : ''}. ${r.status === 400 || r.status === 403 ? 'Перевірте ключ.' : r.status === 404 ? 'Нема такої моделі — задайте GEMINI_MODEL.' : r.status === 503 || r.status === 500 ? 'Google перевантажений — спробуйте ще раз за хвилину (у грі тим часом грають прості боти).' : ''}`
           : e === 'pin' ? 'Сервер не прийняв акаунт — перезайдіть.'
           : e === 'bad' || /^http4/.test(e || '') ? 'Worker ще старий (без /ai) — вставте новий код worker/accounts-worker.js і Deploy.'
           : 'Немає зв’язку з сервером (' + (e || 'net') + ').';

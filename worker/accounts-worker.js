@@ -14,9 +14,9 @@ const ALLOWED = ['https://tralgods-blip.github.io', 'http://127.0.0.1:8765', 'ht
 const MAX_FAILS = 8, LOCK_SEC = 900;
 const GAMES = ['bridge', 'liar', 'bj', 'durak', 'holdem', 'mafia'], ROOMS_MAX = 8, DATA_MAX = 400000, okCode = c => typeof c === 'string' && /^[A-Z0-9]{3,8}$/.test(c);
 
-const AI_MODEL = 'gemini-flash-lite-latest', AI_PER_MIN = 40, aiHits = new Map();
-async function askGemini(env, sys, prompt) {
-  const model = env.GEMINI_MODEL || AI_MODEL;
+// моделі по черзі: перевантажена (503/500/429) або відсутня (404) → наступна
+const AI_MODELS = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'], AI_PER_MIN = 40, aiHits = new Map();
+async function askModel(env, model, sys, prompt) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
     body: JSON.stringify({
@@ -25,11 +25,20 @@ async function askGemini(env, sys, prompt) {
       generationConfig: { temperature: 0.95, maxOutputTokens: 400, responseMimeType: 'application/json' },
     }),
   });
-  if (r.status === 429) return { err: 'limit' };
-  if (!r.ok) { let msg = ''; try { msg = ((await r.json()).error || {}).message || ''; } catch (e) { /* */ } return { err: 'ai', status: r.status, msg: msg.slice(0, 200) }; }
+  if (!r.ok) { let msg = ''; try { msg = ((await r.json()).error || {}).message || ''; } catch (e) { /* */ } return { err: r.status === 429 ? 'limit' : 'ai', status: r.status, msg: msg.slice(0, 200), model }; }
   const j = await r.json();
   const text = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(x => x.text || '').join('');
-  return text ? { ok: true, text } : { err: 'ai' };
+  return text ? { ok: true, text, model } : { err: 'ai', status: 0, msg: 'порожня відповідь', model };
+}
+async function askGemini(env, sys, prompt) {
+  const list = [...new Set([env.GEMINI_MODEL, ...AI_MODELS].filter(Boolean))];
+  let last = { err: 'ai' };
+  for (const m of list) {
+    last = await askModel(env, m, sys, prompt);
+    if (last.ok) return last;
+    if (![429, 500, 503, 404, 0].includes(last.status)) return last;   // 400/403 — ключ чи запит, інші моделі не допоможуть
+  }
+  return last;
 }
 
 const normLogin = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 24);

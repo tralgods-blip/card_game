@@ -516,7 +516,7 @@
   function aiTest() {
     App.aiSt = { text: '⏳ Питаю Gemini…', cls: '' }; renderAll();
     MafiaAI.ping().then(r => {
-      App.aiSt = r.ok ? { text: `✓ ШІ працює (${r.ms} мс). Відповідь: «${esc(r.say)}»`, cls: 'ok' } : { text: '✗ ' + esc(r.why), cls: 'bad' };
+      App.aiSt = r.ok ? { text: `✓ ШІ працює (${r.ms} мс${r.model ? ', ' + esc(r.model) : ''}). Відповідь: «${esc(r.say)}»`, cls: 'ok' } : { text: '✗ ' + esc(r.why), cls: 'bad' };
       renderAll();
     });
   }
