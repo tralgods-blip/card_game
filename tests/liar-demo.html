@@ -53,7 +53,7 @@ f.onload = () => {
   }, 500);
 };
 if (q.has('w')) { f.style.width = q.get('w') + 'px'; f.style.height = (q.get('h') || 844) + 'px'; }
-f.src = '../liar.html' + (q.has('shot3d') ? '?shot3d' : '');
+f.src = '../liar.html' + (q.has('shot3d') ? '?shot3d' + (q.has('snap') ? '&snap=' + q.get('snap') : '') : '');
 </script></body></html>
 <script>
 // &newgame — кінець гри, потім «Нова гра»: фінального вікна не має лишитись

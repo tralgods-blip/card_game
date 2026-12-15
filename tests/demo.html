@@ -7,7 +7,7 @@
 <!-- Відкриває гру, створює кімнату з 5 ботами й починає — щоб швидко подивитися на стіл.
      ?w=390 — вигляд телефона, ?bots=9 — кількість ботів, ?lobby — зупинитися в лобі, ?combo — перевірка підсвітки кількох карт, ?players — вікно «Гравці», ?peek[=мс]&open — збільшені карти ходу, ?debug — показати стан і помилки. -->
 <iframe id="f" src="../index.html"></iframe>
-<script>if (/[?&]shot3d/.test(location.search)) document.getElementById("f").src = "../index.html?shot3d";</script>
+<script>if (/[?&]shot3d/.test(location.search)) { const m = location.search.match(/[?&]snap=(\d+)/); document.getElementById("f").src = "../index.html?shot3d" + (m ? "&snap=" + m[1] : ""); }</script>
 <pre id="dbg"></pre>
 <script>
 const q = new URLSearchParams(location.search);

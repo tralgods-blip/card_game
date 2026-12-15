@@ -17,6 +17,9 @@
   let on = false, S = null, loading = null, lastV = null;
   try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* */ }
   const SHOT = /[?&]shot3d/.test(location.search);
+  // тести на відеокарті: headless-знімок не бачить WebGL-полотна — через snap мс кладемо кадр полотна картинкою під написи
+  const SNAP = SHOT && +((location.search.match(/[?&]snap=(\d+)/) || [])[1] || 0);
+  if (SNAP) setTimeout(() => { if (!S) return; const im = document.createElement('img'); im.src = S.canvas.toDataURL(); im.style.cssText = S.canvas.style.cssText + ';position:fixed;z-index:0;pointer-events:none'; S.canvas.style.visibility = 'hidden'; document.body.appendChild(im); }, SNAP);
   // «Гарна графіка» (пробна): відбиття оточення, ворс сукна, шкіра й лак бортика, тінь під столом. Кнопка «HD» у 3D.
   let hq = false;
   try { hq = localStorage.getItem(HQKEY) === '1'; } catch (e) { /* */ }   // тести: headless не крутить rAF — кадри по таймеру

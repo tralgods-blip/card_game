@@ -101,5 +101,5 @@ f.onload = () => {
     setTimeout(() => w.document.getAnimations().forEach(a => { if (a.effect && a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('chat-say')) { a.pause(); a.currentTime = 1200; } }), 50);
   }, +(q.get('chatAt') || 900));
 };
-f.src = '../durak.html' + (q.has('shot3d') ? '?shot3d' : '');
+f.src = '../durak.html' + (q.has('shot3d') ? '?shot3d' + (q.has('snap') ? '&snap=' + q.get('snap') : '') : '');
 </script></body></html>
