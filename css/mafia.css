@@ -19,6 +19,7 @@ body.mafia .room-code { color: var(--gold); }
 .mo-seg button:last-child { border-right: 0; }
 .mo-seg button.on { background: var(--gold); color: #1a1206; font-weight: 700; }
 .mo-seg button:disabled { cursor: default; }
+.ai-st.ok { color: #9fd3a8; } .ai-st.bad { color: #ff8b7a; }
 .mo-roles { display: flex; flex-wrap: wrap; gap: 6px; }
 .mo-role { display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 4px; background: rgba(255, 255, 255, .05); font-size: 13px; }
 .mo-role b { min-width: 14px; text-align: center; color: var(--gold); }

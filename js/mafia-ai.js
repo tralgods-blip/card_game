@@ -121,6 +121,28 @@
       return { say, target: toSeat(o.target, n), check: toSeat(o.check, n) };
     });
   }
+  // пробний запит повз чергу — для кнопки «Перевірити ШІ»
+  function ping() {
+    const url = window.Account && Account.apiUrl;
+    if (!url) return Promise.resolve({ ok: false, why: 'ШІ працює лише на сайті (github.io) — локально сервера акаунтів нема.' });
+    if (!Account.ok) return Promise.resolve({ ok: false, why: 'Спершу увійдіть в акаунт.' });
+    const t0 = Date.now(), ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
+    const body = { login: Account.login, key: Account.key, sys: 'Ти гравець у «Мафію». Відповідай лише JSON.', prompt: 'Привітайся з гравцями одним коротким реченням українською. Формат: {"say": "..."}' };
+    return fetch(url.replace(/\/$/, '') + '/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal })
+      .then(r => r.json().catch(() => ({ err: 'http' + r.status })))
+      .then(r => {
+        if (r && r.ok) { coolUntil = 0; fails = 0; let say = ''; try { say = parse(r.text).say || r.text; } catch (e) { say = r.text; } return { ok: true, ms: Date.now() - t0, say: String(say).slice(0, 120) }; }
+        const e = r && r.err;
+        const why = e === 'nokey' ? 'Worker новий, але в ньому нема секрету GEMINI_KEY (Settings → Variables and Secrets).'
+          : e === 'limit' ? 'Ліміт запитів вичерпано (Google або 40/хв) — спробуйте за хвилину.'
+          : e === 'ai' ? `Google відповів помилкою${r.status ? ' ' + r.status : ''}${r.msg ? ': ' + r.msg : ''}. ${r.status === 400 || r.status === 403 ? 'Перевірте ключ.' : r.status === 404 ? 'Нема такої моделі — задайте GEMINI_MODEL.' : ''}`
+          : e === 'pin' ? 'Сервер не прийняв акаунт — перезайдіть.'
+          : e === 'bad' || /^http4/.test(e || '') ? 'Worker ще старий (без /ai) — вставте новий код worker/accounts-worker.js і Deploy.'
+          : 'Немає зв’язку з сервером (' + (e || 'net') + ').';
+        return { ok: false, why };
+      }, () => ({ ok: false, why: 'Немає зв’язку з сервером або він не відповів за 25 с.' }))
+      .finally(() => clearTimeout(tm));
+  }
   const ready = () => !!(window.Account && Account.ok && Account.apiUrl && Account.server !== false) && Date.now() >= coolUntil;
-  window.MafiaAI = { ask, ready, stat, stateText, taskText, get cooling() { return Date.now() < coolUntil; } };
+  window.MafiaAI = { ask, ping, ready, stat, stateText, taskText, get cooling() { return Date.now() < coolUntil; } };
 })();

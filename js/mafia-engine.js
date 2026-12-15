@@ -9,7 +9,7 @@
   const ROLE_GEN = { citizen: 'мирного', mafia: 'мафію', don: 'дона', sheriff: 'комісара', doctor: 'лікаря', lover: 'коханку', maniac: 'маніяка' };
   const isMafia = r => r === 'mafia' || r === 'don';
   const NIGHT_ROLES = ['mafia', 'don', 'sheriff', 'doctor', 'lover', 'maniac'];
-  const DEF_OPTS = { roles: null, perMin: 1, nightSec: 60, showRoles: true, ai: true };
+  const DEF_OPTS = { roles: null, dayMin: 3, nightSec: 60, showRoles: true, ai: true };
   const MORNING_MS = 9000, REVOTE_MS = 40000, LAST_MS = 25000;
 
   // скільки кого — погоджена таблиця (дон рахується серед мафії)
@@ -136,7 +136,7 @@
   function phaseMs(g) {
     if (g.phase === 'night') return g.opts.nightSec * 1000;
     if (g.phase === 'morning') return MORNING_MS;
-    if (g.phase === 'day') return Math.round(g.opts.perMin * 60000 * alive(g).length);
+    if (g.phase === 'day') return Math.round((+g.opts.dayMin || 3) * 60000);   // обговорення — спільне для всіх
     if (g.phase === 'revote') return REVOTE_MS;
     if (g.phase === 'last') return LAST_MS;
     return 0;

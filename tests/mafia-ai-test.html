@@ -18,7 +18,7 @@ f.onload = () => {
   w.Account.set('я', '1111', false);
   w.document.getElementById('btn-create').click();
   for (let k = 1; k < 9; k++) D.hostAddBot();
-  D.hostSetOpt('perMin', 0.5); D.hostSetOpt('nightSec', 30); D.hostSetOpt('ai', true);
+  D.hostSetOpt('dayMin', 2); D.hostSetOpt('nightSec', 30); D.hostSetOpt('ai', true);
   D.hostStart();
   const g0 = D.H.game;
   // таймер після «F5»: зберегти стан, вийти, відновити

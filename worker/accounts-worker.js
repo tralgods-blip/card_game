@@ -26,7 +26,7 @@ async function askGemini(env, sys, prompt) {
     }),
   });
   if (r.status === 429) return { err: 'limit' };
-  if (!r.ok) return { err: 'ai', status: r.status };
+  if (!r.ok) { let msg = ''; try { msg = ((await r.json()).error || {}).message || ''; } catch (e) { /* */ } return { err: 'ai', status: r.status, msg: msg.slice(0, 200) }; }
   const j = await r.json();
   const text = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(x => x.text || '').join('');
   return text ? { ok: true, text } : { err: 'ai' };

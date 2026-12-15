@@ -512,6 +512,14 @@
     H.seats.push({ token: 'bot-' + rid(), name, kind: 'bot', online: true });
     hostChanged();
   }
+  // «Перевірити ШІ»: один пробний запит через worker → що саме не так, людською мовою
+  function aiTest() {
+    App.aiSt = { text: '⏳ Питаю Gemini…', cls: '' }; renderAll();
+    MafiaAI.ping().then(r => {
+      App.aiSt = r.ok ? { text: `✓ ШІ працює (${r.ms} мс). Відповідь: «${esc(r.say)}»`, cls: 'ok' } : { text: '✗ ' + esc(r.why), cls: 'bad' };
+      renderAll();
+    });
+  }
   function hostSetOpt(k, val) {
     if (H.game) return;
     H.opts = { ...H.opts, [k]: val };
@@ -743,9 +751,10 @@
     $('#l-opts').innerHTML = `<div class="mo">
       <div class="mo-row"><span>Ролі${seats.length < E.MIN_PLAYERS ? ` <span class="muted small">(на ${n})</span>` : ''}</span><span class="mo-seg"><button type="button" data-roles="auto" class="${o.roles ? '' : 'on'}" ${host ? '' : 'disabled'}>Авто</button><button type="button" data-roles="manual" class="${o.roles ? 'on' : ''}" ${host ? '' : 'disabled'}>Вручну</button></span></div>
       ${o.roles && host ? `<div class="mo-roles">${ROLE_ORDER.map(k => `<span class="mo-role">${E.ROLE_NAME[k]} <button type="button" data-rc="${k}" data-d="-1">−</button><b>${cnt[k]}</b><button type="button" data-rc="${k}" data-d="1">+</button></span>`).join('')}<span class="mo-role">Мирні <b>${cnt.citizen}</b></span></div>` : `<div class="muted small">${rolesLine(cnt)}</div>`}
-      <div class="mo-row"><span>День: хвилин на кожного живого</span>${seg('perMin', [0.5, 1, 1.5, 2], x => String(x).replace('.', ','))}</div>
+      <div class="mo-row"><span>Обговорення вдень</span>${seg('dayMin', [2, 3, 4, 5], x => x + ' хв')}</div>
       <div class="mo-row"><span>Ніч</span>${seg('nightSec', [30, 45, 60, 90], x => x + ' с')}</div>
       <div class="mo-row"><span>Боти</span>${seg('ai', [true, false], x => x ? '🧠 ШІ (Gemini)' : 'прості')}</div>
+      ${o.ai ? `<div class="mo-row"><span class="small ai-st ${App.aiSt ? App.aiSt.cls : ''}">${App.aiSt ? App.aiSt.text : 'ШІ ще не перевіряли'}</span>${host ? '<button type="button" class="btn small" data-aitest>Перевірити ШІ</button>' : ''}</div>` : ''}
       <div class="mo-row"><span>Роль вибулого</span>${seg('showRoles', [true, false], x => x ? 'відкривати' : 'не казати')}</div>
     </div>`;
     $('#btn-start').disabled = seats.length < E.MIN_PLAYERS;
@@ -1165,6 +1174,7 @@
     };
     $('#l-opts').onclick = e => {
       if (App.role !== 'host') return;
+      if (e.target.closest('[data-aitest]')) { aiTest(); return; }
       const b = e.target.closest('[data-opt]');
       if (b) { const k = b.dataset.opt, raw = b.dataset.val; hostSetOpt(k, k === 'showRoles' || k === 'ai' ? raw === 'true' : +raw); return; }
       const r = e.target.closest('[data-roles]');
