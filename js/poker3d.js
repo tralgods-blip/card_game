@@ -408,6 +408,7 @@
   const MYZ = () => S.RZ - CH * MYK() / 2 - .18;   // нижній край — ще на сукні, перед бортиком
   const myBottom = () => new S.THREE.Vector3(0, .05, MYZ() + CH * MYK() / 2);
   function resize() {
+    wake(400);
     if (!S) return;
     const r = S.arena.getBoundingClientRect(), W = Math.max(100, Math.round(r.width)), H = Math.max(100, Math.round(r.height));
     S.W = W; S.H = H;
@@ -427,6 +428,7 @@
 
   // ---------- синхронізація з view ----------
   function sync(v) {
+    wake();
     const s = S, { THREE } = s, ord = order(v), n = ord.length, kOf = {};
     ord.forEach((i, k) => { kOf[i] = k; });
     const covered = document.body.classList.contains('hand-covered');
@@ -669,11 +671,17 @@
     });
   }
 
+  // економія: повна частота кадрів лише під час руху (фішки, карти, камера, щойно змінився стіл); у спокої — 15 кадрів/с
+  const IDLE_FPS = 15;
+  function wake(ms) { if (S) S.busyUntil = Math.max(S.busyUntil || 0, performance.now() + (ms || 800)); }
   function frame() {
     if (!S) return;
     requestAnimationFrame(frame);
     if (!on && !S.fading) return;
     const now = performance.now();
+    const busy = now < (S.busyUntil || 0) || S.tweens.length || S.fx.length || S.fading || S.camAnim;
+    if (!busy && now - (S.lastDraw || 0) < 1000 / IDLE_FPS - 2 && !(lastV && document.body.classList.contains('hand-covered') !== S.coveredWas)) return;
+    S.lastDraw = now;
     runTweens(now);   // не час кадру rAF: він буває раніший за performance.now() — анімації стояли
     camStep(now);
     glowStep(now);

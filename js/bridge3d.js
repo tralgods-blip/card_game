@@ -472,6 +472,7 @@
   }
 
   function sync(v) {
+    wake();
     const s = S, { THREE } = s, want = layout(v);
     const fresh = (v.feed || []).filter(e => !s.seen.has(v.round + ':' + e.seq));
     (v.feed || []).forEach(e => s.seen.add(v.round + ':' + e.seq));
@@ -591,6 +592,7 @@
       return null;
     };
     s.canvas.addEventListener('pointermove', e => {
+      wake(300);
       const p = e.pointerType === 'mouse' ? pick(e) : null, id = p && p.id || null;
       s.canvas.style.cursor = p && (p.id || (p.deck && lastV && lastV.canDraw)) ? 'pointer' : '';
       if (id !== s.hover) { s.hover = id; if (lastV) sync(lastV); }
@@ -609,12 +611,24 @@
     });
   }
 
+  // економія: повна частота кадрів лише коли щось рухається (політ карт, наведення, щойно змінився стіл);
+  // у спокої — 15 кадрів/с, лише щоб бігли комети напрямку
+  const IDLE_FPS = 15;
+  function wake(ms) { if (S) S.busyUntil = Math.max(S.busyUntil || 0, performance.now() + (ms || 800)); }
+  function busy(now) {
+    if (now < (S.busyUntil || 0)) return true;
+    for (const r of S.cards.values()) if (r.tw) return true;
+    return false;
+  }
   function frame() {
     if (!S) return;
     if (!SHOT) requestAnimationFrame(frame);
     const vis = on && $('#game') && !$('#game').classList.contains('hidden');
     S.canvas.style.display = S.over.style.display = vis ? '' : 'none';
     if (!vis) return;
+    const t = performance.now();
+    if (!SHOT && !busy(t) && t - (S.lastDraw || 0) < 1000 / IDLE_FPS - 2 && document.body.classList.contains('hand-covered') === S.coveredWas) return;
+    S.lastDraw = t; S.draws = (S.draws || 0) + 1;
     // «сховати карти» (cover.js) лише міняє клас body — перекладаємо мою руку сорочкою догори / назад
     const cov = document.body.classList.contains('hand-covered');
     if (cov !== S.coveredWas) { S.coveredWas = cov; if (lastV) sync(lastV); }

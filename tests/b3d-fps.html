@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>3D: скільки кадрів малюється за секунду в спокої (економія процесора)</title>
+<iframe id="f" src="demo.html?3d&bots=3" style="width:1300px;height:800px;border:0"></iframe><pre id="out">…</pre>
+<script>
+setTimeout(() => {
+  const w = document.getElementById('f').contentWindow.document.getElementById('f').contentWindow, S = w.Bridge3D._s();
+  const d0 = S.draws || 0, t0 = performance.now();
+  setTimeout(() => { document.getElementById('out').textContent = 'FPS idle=' + ((S.draws - d0) / ((performance.now() - t0) / 1000)).toFixed(1); }, 3000);
+}, 6000);
+</script>
