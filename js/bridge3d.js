@@ -260,7 +260,7 @@
     const hc = center(handEl), maxW = s.portrait ? s.RX * 1.45 : s.RX * 1.3;
     // багато карт — рівний ряд внахлест: від кожної видно ліву смужку з номіналом і мастю (як у 2D); не влазить — карти менші
     // на телефоні багато карт — два ряди (задній — перша половина), щоб смужки не були вузькими
-    const STRIP = .3, rows = s.portrait && n > 9 ? 2 : 1, perRow = Math.ceil(n / rows);
+    const STRIP = .36, rows = s.portrait && n > 9 ? 2 : 1, perRow = Math.ceil(n / rows);
     let mk = s.portrait ? 1.5 : 1.35;
     if (perRow > 1 && CW * mk * (1 + STRIP * (perRow - 1)) > maxW) mk = Math.max(.75, maxW / (CW * (1 + STRIP * (perRow - 1))));
     const zEdge = s.RZ * (s.portrait ? .66 : .62);
