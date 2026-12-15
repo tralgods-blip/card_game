@@ -114,7 +114,7 @@
     if (!g || g.phase === 'matchOver') return !team;
     const p = k >= 0 ? g.players[k] : null;
     if (!p || !p.alive) return false;
-    if (team) return isM(p.role);
+    if (team) return isM(p.role) && g.phase === 'night';
     if (g.phase === 'night') return false;
     if (g.phase === 'last') return k === g.exiled;
     return true;
@@ -131,6 +131,7 @@
     if (m.team == null) (H.specs || []).forEach(x => send(x.conn, msg));
     if (m.team == null || seesMafia(meIdx())) onChat([m]);
     hostSave();
+    if (m.team == null && H.game) aiReact(seat, text);
   }
 
   function hostCreate(name) {
@@ -151,7 +152,7 @@
     if (hs && Account.ok) { hs.token = Account.roomToken(App.code); hs.login = Account.login; }
     H.origHost = saved.origHost || (hs && hs.token);
     H.game = game; H.opts = { ...loadOpts(), ...(saved.opts || {}) };
-    H.failover = false;
+    H.failover = false; H.resumeLeft = game ? leftFrom(saved) : null;
     onChat(chatFor(meIdx()), true); App.chatCode = App.code;
     hostOpen(false);
   }
@@ -305,11 +306,55 @@
       if (!p.alive) return;
       const bot = H.seats[i] && isBotSeat(H.seats[i]);
       if (g.phase === 'night') at[i] = bot ? now + Math.min(ms * .6, sp(2500 + Math.random() * 9000)) : r(.85, .9);
-      else if (g.phase === 'day') { at[i] = bot ? r(.4, .85) : r(.9, .95); if (bot) talk[i] = [r(.04, .3), ...(Math.random() < .5 ? [r(.35, .7)] : [])]; }
+      else if (g.phase === 'day') { at[i] = bot ? r(.4, .85) : r(.9, .95); if (bot) talk[i] = H.opts && H.opts.ai ? [r(.03, .2), r(.25, .5), ...(Math.random() < .6 ? [r(.55, .75)] : [])] : [r(.04, .3), ...(Math.random() < .5 ? [r(.35, .7)] : [])]; }
       else if (g.phase === 'revote') at[i] = bot ? r(.2, .7) : r(.85, .9);
       else if (g.phase === 'last' && i === g.exiled && bot) talk[i] = [r(.15, .4)];
     });
     return { at, talk, said: {} };
+  }
+  // ---------- боти на Gemini ----------
+  const aiOn = () => !!(H.opts && H.opts.ai) && window.MafiaAI && MafiaAI.ready();
+  const aiSeat = i => isBotSeat(H.seats[i] || {}) && aiOn();
+  // ШІ-бот: запит → застосувати, якщо фаза та сама; інакше (помилка/ліміт) — простий бот
+  function aiTurn(i, kind, fallback) {
+    const g = H.game, P = H.plan;
+    if (!g || !P) return;
+    P.busy = P.busy || {};
+    if (P.busy[i]) return;
+    P.busy[i] = 1;
+    const key = H.phaseKey, v = E.view(g, i), name = g.players[i].name;
+    const still = () => H.game === g && H.phaseKey === key && g.players[i].alive && !H.paused && !H.moving;
+    MafiaAI.ask(v, chatFor(i), kind).then(res => {
+      P.busy[i] = 0;
+      if (!still()) return;
+      let changed = false;
+      const c = E.canFor(g, i);
+      if (kind === 'night') {
+        if (c.kill && res.target != null && res.target >= 0) changed = !E.act(g, i, { type: 'vote', target: res.target }) || changed;
+        if (c.check && res.check != null && res.check >= 0) changed = !E.act(g, i, { type: 'check', target: res.check }) || changed;
+        if (c.act && res.target != null && res.target >= 0) changed = !E.act(g, i, { type: 'night', target: res.target }) || changed;
+        if (res.say && c.kill) hostChat(name, res.say, true, i);
+        if (E.nightPending(g).includes(i)) fallback();   // ШІ обрав недозволене — доробить простий бот
+      } else {
+        if (res.say) hostChat(name, res.say, false, i);
+        if ((g.phase === 'day' || g.phase === 'revote') && c.vote && res.target != null && g.dayVotes[i] == null) {
+          if (E.act(g, i, { type: 'vote', target: res.target }) && kind === 'vote') fallback(); else changed = true;
+        } else if (kind === 'vote' && c.vote && g.dayVotes[i] == null) fallback();
+      }
+      if (changed) hostChanged();
+    }, () => { P.busy[i] = 0; if (still()) fallback(); });
+  }
+  // хтось написав у чат міста — ШІ-боти, яких згадали (або випадковий), відповідають
+  function aiReact(fromSeat, text) {
+    const g = H.game, P = H.plan;
+    if (!g || !P || g.phase !== 'day' || !aiOn()) return;
+    const now = Date.now();
+    P.reply = P.reply || {};
+    const low = String(text).toLowerCase();
+    const bots = g.players.map((p, i) => i).filter(i => i !== fromSeat && g.players[i].alive && isBotSeat(H.seats[i]));
+    let who = bots.filter(i => { const n = g.players[i].name.toLowerCase(); return low.includes(n.slice(0, Math.max(3, n.length - 2))) || low.includes('№' + (i + 1)); });
+    if (!who.length && !(H.seats[fromSeat] && isBotSeat(H.seats[fromSeat])) && Math.random() < .35 && now - (P.lastRand || 0) > 15000) { P.lastRand = now; who = [bots[Math.floor(Math.random() * bots.length)]].filter(x => x != null); }
+    who.slice(0, 2).forEach(i => { if (now - (P.reply[i] || 0) < 30000) return; P.reply[i] = now; setTimeout(() => aiTurn(i, 'reply', () => {}), 1500 + Math.random() * 3500); });
   }
   function botTick() {
     const g = H.game, P = H.plan;
@@ -321,6 +366,13 @@
       const bot = isBotSeat(H.seats[i]);
       if (P.at[i] && now >= P.at[i]) {
         const need = g.phase === 'night' ? E.nightPending(g).includes(i) : (g.phase === 'day' || g.phase === 'revote') && g.dayVotes[i] == null && E.canFor(g, i).vote;
+        if (need && isBotSeat(H.seats[i]) && aiOn() && !(P.aiTried && P.aiTried[i])) {
+          (P.aiTried = P.aiTried || {})[i] = 1;
+          P.at[i] = 0;
+          const simple = () => { if (P === H.plan) P.at[i] = Date.now(); };   // не вийшло — наступний botTick зробить простий бот
+          aiTurn(i, g.phase === 'night' ? 'night' : 'vote', simple);
+          return;
+        }
         if (need) {
           const a = Bot.decide(E.view(g, i));
           if (a && !E.act(g, i, a)) {
@@ -333,7 +385,11 @@
       }
       if (bot && P.talk[i]) P.talk[i].forEach((t, k) => {
         const key = i + ':' + k;
-        if (now >= t && !P.said[key]) { P.said[key] = 1; const line = Bot.say(E.view(g, i), g.phase === 'last' ? 'last' : 'day'); if (line) hostChat(p.name, line, false, i); }
+        if (now >= t && !P.said[key]) {
+          P.said[key] = 1;
+          const simple = () => { const line = Bot.say(E.view(g, i), g.phase === 'last' ? 'last' : 'day'); if (line) hostChat(p.name, line, false, i); };
+          if (aiOn()) aiTurn(i, g.phase === 'last' ? 'last' : 'talk', simple); else simple();
+        }
       });
     });
     if (changed) hostChanged();
@@ -372,7 +428,15 @@
 
   // ---------- запасна копія, передача хоста ----------
   const meTok = () => { const x = H.seats[meIdx()]; return x ? x.token : ''; };
-  function hostState() { return { chat: (H.chat || []).slice(-120), code: App.code, game: H.game, opts: H.opts, ts: Date.now(), seats: H.seats.map(({ conn, ...x }) => x), origHost: H.origHost || '' }; }
+  function hostState() { return { chat: (H.chat || []).slice(-120), code: App.code, game: H.game, opts: H.opts, ts: Date.now(), seats: H.seats.map(({ conn, ...x }) => x), origHost: H.origHost || '', phaseKey: H.phaseKey, deadline: H.deadline || 0, pausedLeft: H.paused ? H.pausedLeft : null }; }
+  // скільки лишилось від фази, що йшла до оновлення сторінки / передачі (а не повний час заново)
+  function leftFrom(st) {
+    const g = st.game;
+    if (!g || !st.phaseKey || st.phaseKey !== phaseKeyOf(g)) return null;
+    if (st.pausedLeft) return st.pausedLeft;
+    if (!st.deadline) return null;
+    return Math.min(E.phaseMs(g), Math.max(4000, st.deadline - Date.now()));
+  }
   function successorIdx() {
     const n = H.seats.length, mi = meIdx();
     for (let k = 1; k < n; k++) { const i = (mi + k) % n, x = H.seats[i]; if (x.kind === 'human' && x.conn && x.online) return i; }
@@ -421,7 +485,7 @@
     App.client = null;
     App.code = st.code; App.chatCode = st.code;
     H.chat = st.chat || []; H.game = st.game || null; H.opts = { ...loadOpts(), ...(st.opts || {}) };
-    H.paused = false; H.pausedLeft = null; H.resumeLeft = st.left || null; H.phaseKey = null;
+    H.paused = false; H.pausedLeft = null; H.resumeLeft = st.left || leftFrom(st); H.phaseKey = null;
     H.seats = st.seats.map(x => ({ ...x, conn: null, online: x.kind !== 'human' }));
     H.origHost = st.origHost || meTok();
     H.failover = !!failover; H.moving = false; H.specs = [];
@@ -578,7 +642,7 @@
     if (!v || v.phase === 'matchOver') return !team;
     const p = v.seat >= 0 ? v.players[v.seat] : null;
     if (!p || !p.alive) return false;
-    if (team) return isM(v.myRole);
+    if (team) return isM(v.myRole) && v.phase === 'night';
     if (v.phase === 'night') return false;
     if (v.phase === 'last') return v.seat === v.exiled;
     return true;
@@ -587,13 +651,12 @@
   function renderChat() {
     const v = App.view, box = $('#msgs');
     if (!v || !box) return;
-    const maf = isM(v.myRole) && v.players[v.seat] && v.players[v.seat].alive;
-    if (!maf) App.chan = 'town';
+    // чат мафії — лише вночі (і лише для живої мафії); вдень усі пишуть у чат міста
+    const maf = isM(v.myRole) && v.players[v.seat] && v.players[v.seat].alive && v.phase === 'night';
+    App.chan = maf ? 'maf' : 'town';
     const side = $('#side');
-    side.classList.toggle('maf', App.chan === 'maf');
-    $('#chat-h').innerHTML = maf
-      ? `<span>${App.chan === 'maf' ? 'ЧАТ МАФІЇ · 🔒' : 'ЧАТ МІСТА'}</span><span class="chs"><button type="button" data-chan="town" class="${App.chan === 'town' ? 'on' : ''}">МІСТО</button><button type="button" data-chan="maf" class="maf ${App.chan === 'maf' ? 'on' : ''}">МАФІЯ</button></span>`
-      : '<span>ЧАТ МІСТА</span>';
+    side.classList.toggle('maf', maf);
+    $('#chat-h').innerHTML = maf ? '<span>ЧАТ МАФІЇ · 🔒</span>' : '<span>ЧАТ МІСТА</span>';
     const names = new Map(v.players.map((p, i) => [p.name, i]));
     const items = Chat.history.map(m => ({ ...m })).concat(App.sys).sort((a, b) => a.ts - b.ts).slice(-150);
     const at = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -676,6 +739,7 @@
       ${o.roles && host ? `<div class="mo-roles">${ROLE_ORDER.map(k => `<span class="mo-role">${E.ROLE_NAME[k]} <button type="button" data-rc="${k}" data-d="-1">−</button><b>${cnt[k]}</b><button type="button" data-rc="${k}" data-d="1">+</button></span>`).join('')}<span class="mo-role">Мирні <b>${cnt.citizen}</b></span></div>` : `<div class="muted small">${rolesLine(cnt)}</div>`}
       <div class="mo-row"><span>День: хвилин на кожного живого</span>${seg('perMin', [0.5, 1, 1.5, 2], x => String(x).replace('.', ','))}</div>
       <div class="mo-row"><span>Ніч</span>${seg('nightSec', [30, 45, 60, 90], x => x + ' с')}</div>
+      <div class="mo-row"><span>Боти</span>${seg('ai', [true, false], x => x ? '🧠 ШІ (Gemini)' : 'прості')}</div>
       <div class="mo-row"><span>Роль вибулого</span>${seg('showRoles', [true, false], x => x ? 'відкривати' : 'не казати')}</div>
     </div>`;
     $('#btn-start').disabled = seats.length < E.MIN_PLAYERS;
@@ -1044,7 +1108,7 @@
     $('#l-opts').onclick = e => {
       if (App.role !== 'host') return;
       const b = e.target.closest('[data-opt]');
-      if (b) { const k = b.dataset.opt, raw = b.dataset.val; hostSetOpt(k, k === 'showRoles' ? raw === 'true' : +raw); return; }
+      if (b) { const k = b.dataset.opt, raw = b.dataset.val; hostSetOpt(k, k === 'showRoles' || k === 'ai' ? raw === 'true' : +raw); return; }
       const r = e.target.closest('[data-roles]');
       if (r) { hostSetOpt('roles', r.dataset.roles === 'auto' ? null : E.fitRoles(Math.max(E.MIN_PLAYERS, H.seats.length), H.opts.roles)); return; }
       const rc = e.target.closest('[data-rc]');

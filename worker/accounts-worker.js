@@ -7,10 +7,30 @@
  *   POST /rooms  {login, key, game, put?:{code, role, ts, data}, demote?, del?:code}
  *                — список кімнат акаунта в грі (однаковий на всіх пристроях); без put/del — лише читання.
  *                Хост-запис (зі станом гри) не затирається записом «гравець», якщо не demote.
- * Відповідь: {ok:true, created?} або {err:'pin'|'taken'|'limit'|'bad'} */
+ *   POST /ai    {login, key, sys, prompt} — боти «Мафії»: запит до Gemini → {ok:true, text}.
+ *                Секрет GEMINI_KEY (Settings → Variables and Secrets, тип Secret); модель — змінна GEMINI_MODEL (необов'язково).
+ * Відповідь: {ok:true, created?} або {err:'pin'|'taken'|'limit'|'bad'|'nokey'|'ai'} */
 const ALLOWED = ['https://tralgods-blip.github.io', 'http://127.0.0.1:8765', 'http://localhost:8765'];
 const MAX_FAILS = 8, LOCK_SEC = 900;
 const GAMES = ['bridge', 'liar', 'bj', 'durak', 'holdem', 'mafia'], ROOMS_MAX = 8, DATA_MAX = 400000, okCode = c => typeof c === 'string' && /^[A-Z0-9]{3,8}$/.test(c);
+
+const AI_MODEL = 'gemini-flash-lite-latest', AI_PER_MIN = 40, aiHits = new Map();
+async function askGemini(env, sys, prompt) {
+  const model = env.GEMINI_MODEL || AI_MODEL;
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: sys }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.95, maxOutputTokens: 400, responseMimeType: 'application/json' },
+    }),
+  });
+  if (r.status === 429) return { err: 'limit' };
+  if (!r.ok) return { err: 'ai', status: r.status };
+  const j = await r.json();
+  const text = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(x => x.text || '').join('');
+  return text ? { ok: true, text } : { err: 'ai' };
+}
 
 const normLogin = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 24);
 const okKey = k => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k);
@@ -53,6 +73,15 @@ export default {
     if (fails) await KV.delete(failKey);
 
     if (path === '/login') return out({ ok: true });
+    if (path === '/ai') {
+      if (!env.GEMINI_KEY) return out({ err: 'nokey' });
+      const sys = String(d.sys || '').slice(0, 4000), prompt = String(d.prompt || '').slice(0, 16000);
+      if (!prompt) return out({ err: 'bad' }, 400);
+      const now = Date.now(), hits = (aiHits.get(login) || []).filter(t => now - t < 60000);
+      if (hits.length >= AI_PER_MIN) return out({ err: 'limit' }, 429);
+      hits.push(now); aiHits.set(login, hits);
+      try { return out(await askGemini(env, sys, prompt)); } catch (e) { return out({ err: 'ai' }); }
+    }
     if (path === '/rooms') {
       if (!GAMES.includes(d.game)) return out({ err: 'bad' }, 400);
       const rk = 'r:' + login + ':' + d.game;

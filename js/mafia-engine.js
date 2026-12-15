@@ -9,7 +9,7 @@
   const ROLE_GEN = { citizen: 'мирного', mafia: 'мафію', don: 'дона', sheriff: 'комісара', doctor: 'лікаря', lover: 'коханку', maniac: 'маніяка' };
   const isMafia = r => r === 'mafia' || r === 'don';
   const NIGHT_ROLES = ['mafia', 'don', 'sheriff', 'doctor', 'lover', 'maniac'];
-  const DEF_OPTS = { roles: null, perMin: 1, nightSec: 60, showRoles: true };
+  const DEF_OPTS = { roles: null, perMin: 1, nightSec: 60, showRoles: true, ai: true };
   const MORNING_MS = 9000, REVOTE_MS = 40000, LAST_MS = 25000;
 
   // скільки кого — погоджена таблиця (дон рахується серед мафії)

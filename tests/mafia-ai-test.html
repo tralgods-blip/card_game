@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Мафія — ШІ-боти (підміна Gemini) + таймер після F5</title>
+<style>html,body{margin:0;height:100%;background:#000;color:#eee}iframe{border:0;width:1000px;height:640px}</style></head>
+<body><iframe id="f"></iframe><pre id="o"></pre>
+<script>
+localStorage.setItem('bridge.name', 'Я'); localStorage.removeItem('mafia.host.v1'); localStorage.setItem('mafia.narr', '0');
+const f = document.getElementById('f'), out = [], log = s => { out.push(s); document.getElementById('o').textContent = out.join('\n'); };
+f.onload = () => {
+  const w = f.contentWindow, D = w.MafiaDebug, E = D.E;
+  w.onerror = (m) => log('ERR ' + m);
+  let asks = 0;
+  const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : null;
+  w.MafiaAI = { ready: () => true, stat: {}, ask(v, chat, kind) {
+    asks++;
+    const c = v.can || {};
+    return new Promise(r => setTimeout(() => r({ say: 'ШІ ' + kind + ' ' + v.players[v.seat].name, target: kind === 'night' ? pick(c.kill || c.act) : kind === 'talk' || kind === 'reply' ? null : (Math.random() < .1 ? -1 : pick(c.vote)), check: pick(c.check) }), 800));
+  } };
+  w.Account.set('я', '1111', false);
+  w.document.getElementById('btn-create').click();
+  for (let k = 1; k < 9; k++) D.hostAddBot();
+  D.hostSetOpt('perMin', 0.5); D.hostSetOpt('nightSec', 30); D.hostSetOpt('ai', true);
+  D.hostStart();
+  const g0 = D.H.game;
+  // таймер після «F5»: зберегти стан, вийти, відновити
+  setTimeout(() => {
+    const before = D.H.deadline - Date.now(), st = JSON.parse(w.localStorage.getItem('mafia.host.v1'));
+    D.leave(); D.hostResume(st);
+    const after = D.H.deadline - Date.now();
+    log('F5 timer: before=' + Math.round(before / 1000) + 's after=' + Math.round(after / 1000) + 's full=' + E.phaseMs(D.H.game) / 1000 + 's');
+    const g = D.H.game; g.players[0].alive = false; g.players[0].death = { how: 'night', day: 1 };   // далі самі боти (×3)
+    D.hostChanged();
+  }, 10000);
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    const g = D.H.game;
+    if (g && g.phase === 'matchOver' || Date.now() - t0 > 1500000) {
+      clearInterval(iv);
+      const ch = D.H.chat || [];
+      log('end: ' + (g ? g.phase + ' winner=' + (g.result && g.result.winner) + ' day=' + g.day : 'no game') + ' asks=' + asks + ' aiMsgs=' + ch.filter(m => /^ШІ /.test(m.text)).length + ' mafiaMsgs=' + ch.filter(m => m.team != null).length);
+      const dayMaf = ch.filter(m => m.team != null && / (talk|vote|reply|last) /.test(m.text)).length;
+      log('mafia-chat in day: ' + dayMaf + ' | kinds: ' + [...new Set(ch.map(m => (m.text.split(' ')[1] || '') + (m.team != null ? '/maf' : '')))].join(','));
+      log('DONE');
+    }
+  }, 1000);
+};
+f.src = '../mafia.html';
+</script></body></html>

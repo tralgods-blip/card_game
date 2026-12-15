@@ -8,8 +8,8 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b0f17">
-<link rel="stylesheet" href="css/style.css?v=140">
-<link rel="stylesheet" href="css/mafia.css?v=140">
+<link rel="stylesheet" href="css/style.css?v=141">
+<link rel="stylesheet" href="css/mafia.css?v=141">
 </head>
 <body class="mafia">
 
@@ -112,7 +112,7 @@
   <div class="rule-roles" id="rule-roles"></div>
   <ul>
     <li><b>Мирний</b> — нічної дії нема. Вдень шукає мафію й голосує.</li>
-    <li><b>Мафія</b> — бачить своїх. Вночі разом голосує, кого вбити: клік лівою по фото — голос (над гравцем загорається кружечок), правою (чи ще раз по тому самому на телефоні) — зняти. Нічия — мафія не домовилась, ніхто не гине. Має свій прихований чат.</li>
+    <li><b>Мафія</b> — бачить своїх. Вночі разом голосує, кого вбити: клік лівою по фото — голос (над гравцем загорається кружечок), правою (чи ще раз по тому самому на телефоні) — зняти. Нічия — мафія не домовилась, ніхто не гине. Має свій прихований чат — він працює лише вночі.</li>
     <li><b>Дон</b> — голова мафії: голосує разом з мафією і ще перевіряє одного гравця — чи не комісар він.</li>
     <li><b>Комісар</b> — щоночі перевіряє одного гравця й дізнається: мафія він чи ні.</li>
     <li><b>Лікар</b> — щоночі лікує одного (можна себе). Якщо в нього стріляли — виживає. Одного й того самого дві ночі поспіль лікувати не можна.</li>
@@ -138,23 +138,24 @@
   </ul>
   <h3>Кімната</h3>
   <ul>
-    <li>Від 4 до 15 гравців, боти заповнюють стіл. Ведучий (🎙) читає оголошення вголос.</li>
+    <li>Від 4 до 15 гравців, боти заповнюють стіл. Боти можуть бути «прості» або <b>🧠 ШІ</b> (Gemini): тоді вони самі обговорюють у чаті, відповідають, коли до них звертаються, брешуть за мафію й голосують. Ведучий (🎙) читає оголошення вголос.</li>
     <li>Кнопка <b>«Гравці»</b> (у хоста): <i>Кікнути</i>, <i>Передати хост</i>, <i>Пауза</i>. Хтось відключився — за нього грає бот.</li>
   </ul>
 </template>
 
-<script src="js/account.js?v=140"></script>
-<script src="js/roomtime.js?v=140"></script>
-<script src="js/roomsync.js?v=140"></script>
-<script src="js/chat.js?v=140"></script>
+<script src="js/account.js?v=141"></script>
+<script src="js/roomtime.js?v=141"></script>
+<script src="js/roomsync.js?v=141"></script>
+<script src="js/chat.js?v=141"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>window.NET_PREFIX = 'mafia-noir-ua-';</script>
-<script src="js/mafia-engine.js?v=140"></script>
-<script src="js/mafia-bot.js?v=140"></script>
-<script src="js/mafia-cards.js?v=140"></script>
-<script src="js/turn.js?v=140"></script>
-<script src="js/net.js?v=140"></script>
-<script src="js/mirror.js?v=140"></script>
-<script src="js/mafia-app.js?v=140"></script>
+<script src="js/mafia-engine.js?v=141"></script>
+<script src="js/mafia-bot.js?v=141"></script>
+<script src="js/mafia-ai.js?v=141"></script>
+<script src="js/mafia-cards.js?v=141"></script>
+<script src="js/turn.js?v=141"></script>
+<script src="js/net.js?v=141"></script>
+<script src="js/mirror.js?v=141"></script>
+<script src="js/mafia-app.js?v=141"></script>
 </body>
 </html>
