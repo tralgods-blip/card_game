@@ -31,6 +31,8 @@
   .say { position: absolute; transform: translate(-50%, -100%); padding: 3px 12px; border-radius: 14px; background: #f2c14e; color: #2a1d00; font-weight: 800; animation: say 1.6s ease-out forwards; }
   @keyframes say { 0% { opacity: 0; margin-top: 10px; } 12% { opacity: 1; margin-top: 0; } 75% { opacity: 1; } 100% { opacity: 0; margin-top: -14px; } }
   .red { color: #ff6b6b; }
+  .pts { position: absolute; transform: translate(-50%, 0); font: 900 15px/18px system-ui, sans-serif; color: rgba(255,255,255,.4); text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+  .pts.p-mid { color: #8cc4ff; } .pts.p-hi { color: #f2c14e; } .pts.p-max { color: #ff5a48; text-shadow: 0 0 8px rgba(255,90,70,.6), 0 1px 3px rgba(0,0,0,.8); }
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -74,7 +76,7 @@ function act(seat, a) {
 function schedule() {
   clearTimeout(botTimer);
   if (st.phase === 'roundOver' || st.phase === 'matchOver') return;
-  if (st.turn === 0) return;
+  if (st.turn === 0 && !q.has('auto')) return;   // ?auto — за мене теж грає бот (для тестів)
   botTimer = setTimeout(() => {
     const d = Bot.decide(E.view(st, st.turn));
     if (d) act(st.turn, d); else { E.timeoutTurn(st); render(); schedule(); }
@@ -94,7 +96,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
 const ANISO = renderer.capabilities.getMaxAnisotropy();
 scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x1a0f05, .55));
-const lamp = new THREE.SpotLight(0xfff1d6, 190, 30, Math.PI / 4.2, .55, 1.6);
+const lamp = new THREE.SpotLight(0xfff1d6, 150, 30, Math.PI / 4.2, .55, 1.6);
 lamp.position.set(0, 11, 1.5); lamp.target.position.set(0, 0, .3);
 lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -.0004; lamp.shadow.radius = 6;
 scene.add(lamp, lamp.target);
@@ -172,11 +174,11 @@ const backTex = canvasTex(256, 364, (x, w, h) => {
 });
 const cardGeo = new THREE.PlaneGeometry(CW, CH);
 const backMat = new THREE.MeshStandardMaterial({ map: backTex, color: 0xd8d5ce, roughness: .65, alphaTest: .5 });
-const BASE = new THREE.Color(0xdcd9d1), DIM = new THREE.Color(0x77756f);
+const BASE = new THREE.Color(0xb9b5ac), DIM = new THREE.Color(0x66645f), NOGLOW = new THREE.Color(0), COMBO = new THREE.Color(0x0f4a1c);   // сіруватий множник — під лампою не вигорає
 const cards = new Map();   // id → { obj, faceMat, face, p1, r1, s1, tw }
 function makeCard(id, c, at) {
   const obj = new THREE.Group();
-  const faceMat = new THREE.MeshStandardMaterial({ color: BASE.clone(), roughness: .7, alphaTest: .5, map: c ? faceTex(c) : backTex });
+  const faceMat = new THREE.MeshStandardMaterial({ color: BASE.clone(), roughness: .9, alphaTest: .5, map: c ? faceTex(c) : backTex });
   const face = new THREE.Mesh(cardGeo, faceMat), back = new THREE.Mesh(cardGeo, backMat);
   face.rotation.x = -Math.PI / 2; back.rotation.x = Math.PI / 2;
   face.position.y = .003; back.position.y = -.003;
@@ -233,19 +235,24 @@ const deckTop = () => DECK().setY((deckMesh ? deckMesh.geometry.parameters.heigh
 function layout(v) {
   const want = new Map(), mk = MYK();
   // скид: верхні 4 карти
+  // скид: верхні 4 — внахлест праворуч, остання зверху; видно номінал і масть кожної
+  const off = CW * 1.35 * .5;
   v.top.forEach((c, k) => {
-    const h = hash(c.id), j = k - v.top.length + 1;
-    want.set(c.id, { c, pos: PILE().add(new THREE.Vector3(((h & 15) - 7) * .012, .012 + k * .006, (((h >> 4) & 15) - 7) * .012)), rot: { x: 0, y: ((h >> 8) % 40) / 100 + j * .02, z: 0 }, sc: 1.35, src: 'pile' });
+    const h = hash(c.id);
+    want.set(c.id, { c, pos: PILE().add(new THREE.Vector3((k - (v.top.length - 1) / 2) * off, .012 + k * .006, (((h >> 4) & 7) - 3.5) * .012)), rot: { x: 0, y: ((h >> 8) % 16 - 8) / 100, z: 0 }, sc: 1.35, src: 'pile' });
   });
   // моя рука — віялом на сукні біля мого краю, трохи нахилена до мене
   const hand = v.hand, n = hand.length, play = new Set(v.playable), myTurn = v.turn === v.seat;
   const maxW = (portrait ? RX * 1.75 : RX * 1.25), step = Math.min(CW * mk * .9, n > 1 ? (maxW - CW * mk) / (n - 1) : 0);
   const tilt = .55, z0 = RZ * (portrait ? .62 : .6);
+  const first = sel.size ? hand.find(c => sel.has(c.id)) : null;
   hand.forEach((c, k) => {
-    const t = n > 1 ? k / (n - 1) - .5 : 0, can = myTurn && play.has(c.id), on = sel.has(c.id), hv = hover === c.id;
-    const lift = on ? .42 : hv ? .2 : can ? .1 : 0;
+    const t = n > 1 ? k / (n - 1) - .5 : 0, on = sel.has(c.id), hv = hover === c.id;
+    const combo = !!first && !on && c.r === first.r;   // вибрали карту — ті, що можна докинути разом (той самий номінал)
+    const can = myTurn && (first ? combo : play.has(c.id));
+    const lift = on ? .42 : hv ? .2 : combo ? .16 : can ? .1 : 0;
     const pos = new THREE.Vector3((k - (n - 1) / 2) * step, .05 + Math.sin(tilt) * CH * mk / 2 + k * .004 + lift * .5, z0 + t * t * .5 - lift);
-    want.set(c.id, { c, pos, rot: { x: tilt, y: -t * .18, z: 0 }, sc: mk, mine: true, dim: myTurn && !can && v.phase !== 'suit' && v.phase !== 'eight' && v.phase !== 'bridge' });
+    want.set(c.id, { c, pos, rot: { x: tilt, y: -t * .18, z: 0 }, sc: mk, mine: true, combo, dim: myTurn && !can && !on && v.phase !== 'suit' && v.phase !== 'eight' && v.phase !== 'bridge' });
   });
   // суперники — віяло сорочок перед ними
   v.players.forEach((p, i) => {
@@ -277,6 +284,7 @@ function sync(v, prev) {
     }
     if (w.c && rec.faceMat.map === backTex) { rec.faceMat.map = faceTex(w.c); rec.faceMat.needsUpdate = true; }
     rec.faceMat.color.copy(w.dim ? DIM : BASE);
+    rec.faceMat.emissive.copy(w.combo ? COMBO : NOGLOW);
     moveTo(rec, w.pos, w.rot, w.sc, w.src === 'pile' ? 560 : 300, w.src === 'pile' ? .9 : 0);
   });
   // карти, яких більше нема: з руки суперника — зникають (замість них летить зіграна), старі в скиді — лишаються під низом
@@ -290,7 +298,7 @@ function sync(v, prev) {
 }
 
 // ---------- HTML поверх ----------
-const ui = $('#ui'), plates = [];
+const ui = $('#ui'), plates = [], ptsEls = new Map();
 function screen(p) { const v = p.clone().project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
 function placePlates(v) {
   while (plates.length > v.players.length) plates.pop().remove();
@@ -302,6 +310,17 @@ function placePlates(v) {
     const at = i === v.seat ? new THREE.Vector3(-RX * (portrait ? .62 : .7), 0, RZ * 1.0) : oval(ang(i), 1.16);
     const s = screen(at), hw = (el.offsetWidth || 90) / 2 + 4; el.style.left = Math.max(hw, Math.min(innerWidth - hw, s.x)) + 'px'; el.style.top = s.y + 'px';   // не вилазить за екран
   });
+  // очки під кожною моєю картою
+  const hand = v.hand;
+  hand.forEach((c, k) => {
+    const rec = cards.get(c.id);
+    if (!rec) return;
+    let el = ptsEls.get(c.id);
+    if (!el) { const cp = E.cardPoints(c, v.fx); el = document.createElement('div'); el.className = 'pts ' + (cp >= 40 ? 'p-max' : cp >= 20 ? 'p-hi' : cp > 0 ? 'p-mid' : 'p-zero'); el.textContent = cp; ui.append(el); ptsEls.set(c.id, el); }
+    const s = screen(rec.obj.localToWorld(new THREE.Vector3(0, 0, CH / 2 + .03)));
+    el.style.left = s.x + 'px'; el.style.top = s.y + 'px';
+  });
+  ptsEls.forEach((el, id) => { if (!hand.some(c => c.id === id)) { el.remove(); ptsEls.delete(id); } });
   const d = $('#demand');
   if (v.demand) { const s = screen(PILE().add(new THREE.Vector3(0, 0, -1.0))); d.style.display = 'block'; d.style.left = s.x + 'px'; d.style.top = s.y + 'px'; d.innerHTML = 'замовлено ' + sym(v.demand); }
   else d.style.display = 'none';
