@@ -176,7 +176,17 @@
         const h0 = heap[j].clone().divideScalar(k).setY(heap[j].y / k); h0.x += shift / k;
         tween(c, { pos: h0 }, GATHER, { delay: j * 6 });
         const L = targets[gi].clone().sub(st.position).divideScalar(k).add(heap[j].clone().divideScalar(k)); L.y = heap[j].y / k;
-        setTimeout(() => tween(c, { pos: L }, SLIDE, { delay: j * 4 }), GATHER + 140 + g.length * 6);
+        // їде, піднімаючись над бортиком (верх бортика ~.38), і під кінець плавно тане
+        setTimeout(() => {
+          const p0 = c.position.clone(), yTop = (.58 + heap[j].y - .16) / k, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+          const ms = (Array.isArray(c.material) ? c.material : [c.material]).map(m => { m = m.clone(); m.transparent = true; return m; }); c.material = Array.isArray(c.material) ? ms : ms[0];
+          S.fx.push({ t0: performance.now() + j * 4, ms: SLIDE, step: x => {
+            if (x < 0) return;
+            const e = ease(x);
+            c.position.set(p0.x + (L.x - p0.x) * e, p0.y + (yTop - p0.y) * sm(0, .5, e), p0.z + (L.z - p0.z) * e);
+            const o = 1 - sm(.45, .95, x); ms.forEach(m => { m.opacity = o; m.depthWrite = o > .98; });
+          }, done: () => { c.visible = false; ms.forEach(m => m.dispose()); } });
+        }, GATHER + 140 + g.length * 6);
       });
     });
     setTimeout(() => S.scene.remove(st), GATHER + 140 + chips.length * 10 + SLIDE + 1100);
