@@ -303,7 +303,31 @@
     // стіл «виростає» з плаского: бортик і дерево підіймаються
     const rise = a.dir === 'in' ? e : 1 - e;
     if (S.table) S.table.scale.y = .03 + .97 * rise;
-    if (k >= 1 && a.dir === 'in') { S.camAnim = null; setCam(fin); if (S.table) S.table.scale.y = 1; }
+    blend(rise);
+    if (k >= 1) {
+      S.camAnim = null; unblend();
+      if (a.dir === 'in') { setCam(fin); if (S.table) S.table.scale.y = 1; body().add('pk3d-show', 'pk3d-done'); }
+      else { body().remove('pk3d', 'pk3d-show', 'pk3d-out'); S.fading = false; if (S.table) S.table.scale.y = 1; setCam(fin); }
+    }
+  }
+  // під час руху обидва столи видно: плаский нахиляється разом із камерою (наче піднімається в 3D) і тане,
+  // а 3D проступає крізь нього; p: 0 — 2D, 1 — 3D
+  const sstep = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  function blend(p) {
+    const t = document.getElementById('pk-table'), f = document.getElementById('pk-felt');
+    if (t) {
+      const oy = f ? f.offsetTop + f.offsetHeight / 2 : t.offsetHeight / 2;
+      t.style.transition = 'none'; t.style.transformOrigin = `50% ${oy}px`;
+      t.style.transform = `perspective(1100px) rotateX(${(p * (S.portrait ? 26 : 36)).toFixed(2)}deg) scale(${(1 - p * .05).toFixed(3)})`;
+      t.style.opacity = (1 - sstep(.2, .85, p)).toFixed(3);
+    }
+    const o = sstep(.05, .75, p).toFixed(3);
+    [S.canvas, S.over].forEach(el => { el.style.transition = 'none'; el.style.opacity = o; });
+  }
+  function unblend() {
+    const t = document.getElementById('pk-table');
+    if (t) ['transition', 'transformOrigin', 'transform', 'opacity'].forEach(k => { t.style[k] = ''; });
+    [S.canvas, S.over].forEach(el => { el.style.transition = ''; el.style.opacity = ''; });
   }
   // мої карти: масштаб і де лежить їхній центр (вздовж мого краю)
   const MYK = () => S.portrait ? 1.6 : 1.9;
@@ -569,26 +593,26 @@
   const later = (f, ms) => timers.push(setTimeout(f, ms));
   const clearT = () => { while (timers.length) clearTimeout(timers.pop()); };
   // одразу 3D, без анімації (сторінка відкрилась уже в 3D)
-  function showNow() { clearT(); S.fading = false; S.camAnim = null; if (S.table) S.table.scale.y = 1; body().remove('pk3d-out'); body().add('pk3d', 'pk3d-show', 'pk3d-done'); if (S.camFinal) setCam(S.camFinal); }
-  // 2D → 3D: 3D-стіл лягає згори точно на плаский і одразу починає підніматися й нахилятися; плаский тане вже під час руху
+  function showNow() { clearT(); unblend(); S.fading = false; S.camAnim = null; if (S.table) S.table.scale.y = 1; body().remove('pk3d-out'); body().add('pk3d', 'pk3d-show', 'pk3d-done'); if (S.camFinal) setCam(S.camFinal); }
+  // 2D → 3D: 3D-стіл лягає згори точно на плаский; далі обидва рухаються разом — плаский нахиляється й тане, 3D піднімається й проступає
   function animIn() {
     clearT(); S.fading = false;
     body().remove('pk3d-out', 'pk3d-done', 'pk3d-show');
     const top = topPose();   // рахуємо, поки плаский стіл ще на місці
     body().add('pk3d');
     resize(); if (lastV) sync(lastV);
-    S.camAnim = { dir: 'in', t0: performance.now(), ms: 1400, top };
+    S.camAnim = { dir: 'in', t0: performance.now(), ms: 1500, top };
     setCam(top); if (S.table) S.table.scale.y = .03;
-    requestAnimationFrame(() => requestAnimationFrame(() => body().add('pk3d-show')));
-    later(() => body().add('pk3d-done'), 1000);
+    blend(0);   // далі — camStep кожен кадр; у кінці pk3d-show/pk3d-done
   }
-  // 3D → 2D: стіл опускається і камера стає над ним; на другій половині руху 3D уже тане в плаский
+  // 3D → 2D: те саме навпаки — 3D опускається й тане, плаский випрямляється й проступає
   function animOut() {
     clearT(); S.fading = true;
+    unblend();
+    const top = topPose();   // плаский стіл ще без нахилу — рахуємо його місце
     body().remove('pk3d-done');
-    S.camAnim = { dir: 'out', t0: performance.now(), ms: 1300, top: topPose() };
-    later(() => { body().remove('pk3d-show', 'pk3d'); body().add('pk3d-out'); }, 450);
-    later(() => { body().remove('pk3d-out'); S.fading = false; S.camAnim = null; if (S.table) S.table.scale.y = 1; if (S.camFinal) setCam(S.camFinal); }, 1400);
+    blend(1);
+    S.camAnim = { dir: 'out', t0: performance.now(), ms: 1400, top };
   }
   function ensure() {
     if (S || loading) return loading;
