@@ -296,12 +296,11 @@
   const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function stepDraw(rec, t, k) {
     const o = rec.obj, tr = 1 - Math.pow(1 - Math.min(1, k / .82), 3);           // переліт — швидкий старт, плавне гальмування
-    // кубічна дуга: вгору з колоди → над своїм місцем у руці → опускається на місце згори (по нормалі руки), не крізь інші карти
-    if (!t.c1) { const V = S.THREE.Vector3; t.c1 = t.p0.clone().add(new V(0, 1.6, 0)); t.c2 = t.p1.clone().add(new V(0, Math.cos(t.r1.x), Math.sin(t.r1.x)).multiplyScalar(1.1)); }
-    const u = 1 - tr, b0 = u * u * u, b1 = 3 * u * u * tr, b2 = 3 * u * tr * tr, b3 = tr * tr * tr;
-    o.position.set(b0 * t.p0.x + b1 * t.c1.x + b2 * t.c2.x + b3 * t.p1.x, b0 * t.p0.y + b1 * t.c1.y + b2 * t.c2.y + b3 * t.p1.y, b0 * t.p0.z + b1 * t.c1.z + b2 * t.c2.z + b3 * t.p1.z);
+    const c = t.ctrl || (t.ctrl = t.p0.clone().lerp(t.p1, .45).add(new S.THREE.Vector3(0, 1.5, .5)));
+    const u = 1 - tr;
+    o.position.set(u * u * t.p0.x + 2 * u * tr * c.x + tr * tr * t.p1.x, u * u * t.p0.y + 2 * u * tr * c.y + tr * tr * t.p1.y, u * u * t.p0.z + 2 * u * tr * c.z + tr * tr * t.p1.z);
     if (k > .82) o.position.y += Math.sin((k - .82) / .18 * Math.PI) * .045;        // м'який відскок при посадці
-    const f = smooth(.04, .36, k);                                                  // переворот лицем догори — ще високо в повітрі
+    const f = smooth(.12, .62, k);                                                  // переворот лицем догори
     const sway = Math.sin(Math.PI * Math.min(1, k / .9)) * .32 * (1 - k);          // легке закручування в повітрі
     o.rotation.set(t.r0.x + (t.r1.x - t.r0.x) * tr, t.r0.y + (t.r1.y - t.r0.y) * tr + sway, t.r0.z + (t.r1.z - t.r0.z) * f);
     o.scale.setScalar(t.s0 + (t.s1 - t.s0) * tr + Math.sin(Math.PI * tr) * .18 * t.s1);
@@ -411,6 +410,10 @@
       const up = new THREE.Vector3(0, Math.sin(tilt), -Math.cos(tilt)), nrm = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt));
       const pos = new THREE.Vector3((kr - (nr - 1) / 2) * step, .05 + Math.sin(tilt) * CH * mk / 2, z0 + zr)
         .addScaledVector(up, -t * t * fanA * CH * mk * .9 + lift * 1.1).addScaledVector(nrm, kr * .012 + (row ? .03 : 0));
+      // краї віяла нахилені — їхні нижні кути могли б піти під сукно: піднімаємо карту, щоб найнижчий кут був над столом
+      { const e = new THREE.Euler(tilt, -t * fanA, 0), q = new THREE.Quaternion().setFromEuler(e); let lo = Infinity;
+        for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lo = Math.min(lo, new THREE.Vector3(cx * CW / 2, 0, cz * CH / 2).multiplyScalar(mk).applyQuaternion(q).y);
+        if (pos.y + lo < .04) pos.y = .04 - lo; }
       want.set(id, { c, pos, rot: { x: tilt, y: -t * fanA, z: covered ? Math.PI : 0 }, sc: mk, kind: 'mine', el, back: rows > 1 && !row,
         dim: active && !ok, glow: sel ? 'sel' : combo ? 'combo' : cl.contains('drawn') ? 'drawn' : 'none' });
     });
