@@ -217,7 +217,7 @@ body.bj .modal .log .card.mini { --cw: 22px; display: inline-flex; vertical-alig
 /* ---------- Блек Джек 3D (js/bj3d.js): карти, фішки й шуз — у 3D на тих самих місцях; написи (суми, результати, ставки, імена) — з 2D ---------- */
 body.b3d #bj-arena, body.b3d #me { position: relative; z-index: 1; background: none; }
 body.b3d #bj-arena { pointer-events: none; }
-body.b3d #bj-board, body.b3d .sp-plate, body.b3d .sp-bet.open, body.b3d #bj-arena .btn { pointer-events: auto; }
+body.b3d #bj-board, body.b3d .sp-plate, body.b3d .sp-bet.open, body.b3d #bj-arena .btn, body.b3d #bj-ctl, body.b3d #me .btn { pointer-events: auto; }   /* фішки ставки й кнопки ходу — клікабельні над 3D */
 body.b3d #bj-arena .card, body.b3d #bj-arena .card *, body.b3d #bj-arena .back, body.b3d #bj-spots .stack .cchip,
 body.b3d .shoe .sh-stack, body.b3d .shoe .sh-body { visibility: hidden !important; }
 body.b3d .sp-hand { background: none; border-color: transparent; box-shadow: none; }
