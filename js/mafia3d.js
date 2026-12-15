@@ -70,26 +70,40 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.1;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
+    // ширший FOV та горизонтальніша камера дають відчуття глибини
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 50);
 
     // --- Освітлення ---
-    const hemi = new THREE.HemisphereLight(0x2a3550, 0x0a0608, 0.35);
+    const hemi = new THREE.HemisphereLight(0x2a3550, 0x0a0608, 0.4);
     scene.add(hemi);
 
-    const lamp = new THREE.SpotLight(0xffe8b0, 70, 20, Math.PI / 5.5, 0.4, 1.4);
-    lamp.position.set(0, 7.5, 0);
+    // Лампа опущена до y=2.5 — видна в кадрі при горизонтальній камері
+    const lamp = new THREE.SpotLight(0xffe8b0, 30, 12, Math.PI / 4, 0.4, 1.4);
+    lamp.position.set(0, 2.5, 0);
+    lamp.target.position.set(0, 0, 0);
     lamp.castShadow = true;
     lamp.shadow.mapSize.set(1024, 1024);
     lamp.shadow.bias = -0.0004;
     lamp.shadow.radius = 5;
     scene.add(lamp, lamp.target);
 
-    const rim = new THREE.DirectionalLight(0x3060b0, 0.2);
+    const rim = new THREE.DirectionalLight(0x3060b0, 0.25);
     rim.position.set(-5, 4, -4);
     scene.add(rim);
+
+    // Лампочка всередині абажура — видиме мерехтіння
+    const bulb = new THREE.PointLight(0xffe8b0, 1.5, 1.2);
+    bulb.position.set(0, 2.6, 0);
+    scene.add(bulb);
+    const bulbMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffdd })
+    );
+    bulbMesh.position.set(0, 2.6, 0);
+    scene.add(bulbMesh);
 
     // --- Стіл ---
     const TR = 2.7, TH = 0.09;
@@ -126,21 +140,49 @@
     floor.receiveShadow = true;
     scene.add(floor);
 
-    // --- Лампа (абажур + шнур) ---
+    // Стіни й стеля — формують "кімнату"
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x0c0906, roughness: 1.0 });
+    const wallBack = new THREE.Mesh(new THREE.PlaneGeometry(16, 11), wallMat);
+    wallBack.position.set(0, 4, -6);
+    scene.add(wallBack);
+    const wallL = new THREE.Mesh(new THREE.PlaneGeometry(14, 11), wallMat);
+    wallL.position.set(-7, 4, 0); wallL.rotation.y = Math.PI / 2;
+    scene.add(wallL);
+    const wallR = new THREE.Mesh(new THREE.PlaneGeometry(14, 11), wallMat);
+    wallR.position.set(7, 4, 0); wallR.rotation.y = -Math.PI / 2;
+    scene.add(wallR);
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), wallMat);
+    ceil.rotation.x = Math.PI / 2;
+    ceil.position.y = 7.5;
+    scene.add(ceil);
+
+    // --- Лампа (абажур + шнур від стелі) ---
     const shadeMat = new THREE.MeshStandardMaterial({ color: 0x2a1a08, side: THREE.DoubleSide, roughness: 0.8 });
     const shade = new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.38, 20, 1, true), shadeMat);
-    shade.position.set(0, 7.3, 0);
+    shade.position.set(0, 2.5, 0);
     shade.rotation.x = Math.PI;
     scene.add(shade);
 
     const cord = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.012, 0.012, 7.3, 4),
+      new THREE.CylinderGeometry(0.012, 0.012, 5.0, 4),
       new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 1.0 })
     );
-    cord.position.y = 7.3 / 2;
+    cord.position.y = 2.5 + 5.0 / 2;   // від абажура до стелі
     scene.add(cord);
 
-    S = { THREE, canvas, renderer, scene, camera, hemi, lamp, rim, nightMode: null, W: 0, H: 0 };
+    // Промінь світла (прозорий конус) — відчуття об'єму
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8b0, transparent: true, opacity: 0.028,
+      side: THREE.FrontSide, depthWrite: false,
+    });
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 2.3, 2.5, 20, 1, true),
+      beamMat
+    );
+    beam.position.y = 1.25;
+    scene.add(beam);
+
+    S = { THREE, canvas, renderer, scene, camera, hemi, lamp, rim, bulb, beam, nightMode: null, W: 0, H: 0 };
 
     posCamera();
     addEventListener('resize', () => { if (on && lastV) { fitCanvas(); } });
@@ -173,11 +215,12 @@
     if (!S) return;
     const room = $('#room'); if (!room) return;
     const r = room.getBoundingClientRect();
+    // ang ближче до π/2 = горизонтальна камера; 0.9 ≈ 52° від вертикалі (38° вище горизонту)
     const por = r.height > r.width * 1.1;
-    const dist = por ? 7.8 : 6.2;
-    const ang = por ? 0.68 : 0.58;
+    const dist = por ? 8.0 : 7.0;
+    const ang  = por ? 0.75 : 0.9;
     S.camera.position.set(0, dist * Math.cos(ang), dist * Math.sin(ang));
-    S.camera.lookAt(0, 0, 0);
+    S.camera.lookAt(0, 1.5, 0);  // дивимось на точку між столом і лампою
     S.camera.aspect = r.width / (r.height || 1);
     S.camera.updateProjectionMatrix();
   }
@@ -195,13 +238,17 @@
     S.nightMode = night;
     if (night) {
       S.hemi.color.set(0x08142a); S.hemi.groundColor.set(0x030205); S.hemi.intensity = 0.2;
-      S.lamp.color.set(0x9aaedd); S.lamp.intensity = 22;
+      S.lamp.color.set(0x9aaedd); S.lamp.intensity = 10;
       S.rim.color.set(0x1a3060); S.rim.intensity = 0.3;
+      S.bulb.color.set(0x9aaedd); S.bulb.intensity = 0.8;
+      S.beam.material.color.set(0x9aaedd);
       S.renderer.setClearColor(0x070a12, 1.0);
     } else {
-      S.hemi.color.set(0x2a3550); S.hemi.groundColor.set(0x120805); S.hemi.intensity = 0.35;
-      S.lamp.color.set(0xffe8b0); S.lamp.intensity = 70;
-      S.rim.color.set(0x3060b0); S.rim.intensity = 0.2;
+      S.hemi.color.set(0x2a3550); S.hemi.groundColor.set(0x120805); S.hemi.intensity = 0.4;
+      S.lamp.color.set(0xffe8b0); S.lamp.intensity = 30;
+      S.rim.color.set(0x3060b0); S.rim.intensity = 0.25;
+      S.bulb.color.set(0xffe8b0); S.bulb.intensity = 1.5;
+      S.beam.material.color.set(0xffe8b0);
       S.renderer.setClearColor(0x07080b, 1.0);
     }
   }
