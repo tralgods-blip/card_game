@@ -1,0 +1,18 @@
+<!DOCTYPE html><meta charset="utf-8"><script src="../js/mafia-engine.js"></script><script src="../js/mafia-bot.js"></script><pre id="o"></pre><script>const L=[];const console={log:(...a)=>L.push(a.map(x=>typeof x==="object"?JSON.stringify(x):x).join(" "))};try{
+const E = window.MafiaEngine, B = window.MafiaBot;
+for (let n = 4; n <= 15; n++) { const c = E.fitRoles(n); const s = Object.values(c).reduce((a, b) => a + b, 0); if (s !== n) throw "X"+'sum ' + n; }
+console.log('roles', [4,6,7,9,10,11,12,15].map(n => n + ':' + JSON.stringify(E.fitRoles(n))).join('\n'));
+const wins = {}; let days = 0, errs = 0;
+for (let t = 0; t < 2000; t++) {
+  const n = 4 + (t % 12);
+  const g = E.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, isBot: true })), {});
+  let guard = 0;
+  while (g.phase !== 'matchOver' && guard++ < 500) {
+    for (let r = 0; r < 4; r++) g.players.forEach((p, i) => { if (!p.alive) return; const a = B.decide(E.view(g, i)); if (a) { const e = E.act(g, i, a); if (e) { errs++; if (errs < 5) console.log('ERR', g.phase, g.players[i].role, e, JSON.stringify(a)); } } B.say(E.view(g, i), 'day'); });
+    E.endPhase(g);
+  }
+  if (guard >= 500) throw "X"+'stuck';
+  wins[g.result.winner] = (wins[g.result.winner] || 0) + 1; days += g.day;
+}
+console.log(wins, 'avg days', days / 2000, 'errs', errs);
+}catch(e){L.push("FAIL "+e)}document.getElementById("o").textContent=L.join("\n");</script>

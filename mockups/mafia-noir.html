@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мафія — макет «Нуар»</title>
+<style>
+:root { --ink: #efe4cf; --muted: #a99a80; --gold: #d9b26a; --red: #c0392b; --blood: #8e1b12; --paper: #e9dcc0; --night: #0a0f17; --lamp: rgba(255, 214, 150, .22); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #050608; color: var(--ink); font: 15px/1.35 Georgia, 'Times New Roman', serif; overflow: hidden; }
+/* зерно плівки поверх усього */
+body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50; opacity: .13; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+#app { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar bar" "room side" "me side"; }
+body.noside #app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "room" "me"; }
+
+/* шапка */
+.bar { grid-area: bar; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: rgba(0, 0, 0, .55); border-bottom: 1px solid rgba(217, 178, 106, .18); z-index: 5; }
+.bar b { font-family: 'Courier New', monospace; letter-spacing: 3px; color: var(--gold); }
+.bar .ph { color: var(--muted); font-style: italic; }
+.grow { flex: 1; }
+.btn { font: 600 13px Georgia, serif; color: var(--ink); background: rgba(255, 255, 255, .05); border: 1px solid rgba(217, 178, 106, .35); border-radius: 3px; padding: 6px 11px; cursor: pointer; letter-spacing: .5px; }
+.btn:hover { background: rgba(217, 178, 106, .15); }
+.btn.on { color: #1a1206; background: var(--gold); }
+.tabs { display: flex; gap: 4px; }
+
+/* кімната: стіну заливає ніч / сепія */
+#room { grid-area: room; position: relative; overflow: hidden; }
+.wall { position: absolute; inset: 0; transition: background 1.2s, filter 1.2s; }
+body.night .wall { background: radial-gradient(ellipse 60% 55% at 50% 48%, rgba(80, 110, 160, .18), transparent 70%), linear-gradient(#0b1220, #05070c); }
+body.day .wall { background: radial-gradient(ellipse 65% 60% at 50% 45%, rgba(255, 220, 160, .28), transparent 72%), linear-gradient(#3a2c1c, #160f08); }
+/* вікно з дощем (ніч) */
+.window { position: absolute; left: 4%; top: 6%; width: 150px; height: 210px; border: 6px solid #1b140c; box-shadow: inset 0 0 40px rgba(0, 0, 0, .8); background: linear-gradient(#18263c, #0a111c); overflow: hidden; opacity: .75; }
+.window::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 5px; margin-left: -2px; background: #1b140c; }
+.window::after { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 5px; margin-top: -2px; background: #1b140c; }
+body.day .window { background: linear-gradient(#c9b48c, #8a744f); }
+.rain { position: absolute; inset: -40px 0 0 0; background: repeating-linear-gradient(103deg, transparent 0 9px, rgba(170, 200, 255, .28) 9px 10px, transparent 10px 23px); background-size: 46px 46px; animation: rain .45s linear infinite; }
+body.day .rain { display: none; }
+@keyframes rain { to { background-position: -10px 46px; } }
+/* лампа над столом */
+.lamp { position: absolute; left: 50%; top: 0; width: 2px; height: 9%; background: #222; transform-origin: top; animation: sway 6s ease-in-out infinite; }
+.lamp i { position: absolute; left: -26px; bottom: -14px; width: 54px; height: 22px; border-radius: 50% 50% 6px 6px / 90% 90% 6px 6px; background: linear-gradient(#3b3b3b, #111); }
+.lamp i::after { content: ''; position: absolute; left: 50%; top: 100%; width: 900px; height: 700px; transform: translateX(-50%); background: radial-gradient(ellipse 38% 42% at 50% 0, var(--lamp), transparent 70%); pointer-events: none; }
+body.night .lamp i::after { --lamp: rgba(150, 180, 255, .12); }
+@keyframes sway { 50% { transform: rotate(1.6deg); } 0%, 100% { transform: rotate(-1.6deg); } }
+/* стіл */
+.table { position: absolute; left: 50%; top: 52%; width: min(62%, 760px); aspect-ratio: 2.05; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, #4a2e18, #24150a 70%); box-shadow: 0 30px 60px rgba(0, 0, 0, .7), inset 0 0 0 10px #160d06, inset 0 0 60px rgba(0, 0, 0, .7); }
+.table::after { content: ''; position: absolute; inset: 18px; border-radius: 50%; border: 1px solid rgba(217, 178, 106, .18); }
+body.night .table { filter: brightness(.55) saturate(.6) hue-rotate(185deg); }
+
+/* центр стола: фаза */
+.center { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); text-align: center; z-index: 3; pointer-events: none; }
+.center .t1 { font: 700 13px 'Courier New', monospace; letter-spacing: 5px; color: var(--muted); }
+.center .t2 { font: italic 700 30px Georgia, serif; color: var(--ink); text-shadow: 0 2px 10px #000; margin: 2px 0 6px; }
+body.night .center .t2 { color: #ff8b7a; }
+.center .tm { display: inline-block; font: 700 15px 'Courier New', monospace; padding: 3px 12px; border: 1px solid rgba(217, 178, 106, .4); background: rgba(0, 0, 0, .5); }
+.center .hint { margin-top: 6px; font-size: 12px; color: var(--muted); }
+
+/* гравці — досьє */
+.pl { position: absolute; width: 104px; transform: translate(-50%, -50%); text-align: center; z-index: 4; cursor: pointer; user-select: none; transition: filter .8s, opacity .8s; }
+.ph-frame { position: relative; width: 84px; height: 100px; margin: 0 auto; background: #d6c7a6; padding: 5px 5px 14px; box-shadow: 0 6px 14px rgba(0, 0, 0, .6); transform: rotate(var(--r, 0deg)); transition: box-shadow .3s, transform .2s; }
+.pl:hover .ph-frame { transform: rotate(var(--r, 0deg)) translateY(-3px); }
+.ph-frame svg { display: block; width: 100%; height: 100%; background: linear-gradient(#8b7a5e, #4d4030); }
+.ph-frame .clip { position: absolute; left: 50%; top: -7px; width: 22px; height: 12px; margin-left: -11px; border-radius: 2px; background: linear-gradient(#bbb, #666); }
+.pl .nm { margin-top: 6px; font: 700 13px 'Courier New', monospace; letter-spacing: 1px; color: var(--ink); text-shadow: 0 1px 3px #000; }
+.pl .nm small { display: block; font: italic 11px Georgia, serif; color: var(--muted); letter-spacing: 0; }
+.pl.self .nm { color: var(--gold); }
+/* ніч: місто спить */
+body.night .pl.sleep svg, body.night .pl.sleep .nm, body.night .pl.sleep .clip { filter: grayscale(1) brightness(.4); }
+body.night .pl.sleep .ph-frame { background: #6b6252; }
+body.night .pl.sleep .ph-frame::after { content: 'zZ'; position: absolute; right: -10px; top: -6px; font: italic 700 15px Georgia; color: #8fa7d6; }
+body.night .pl.ally .ph-frame { box-shadow: 0 0 0 2px var(--red), 0 0 22px rgba(220, 40, 30, .7); }
+/* мертвий */
+.pl.dead { cursor: default; }
+.pl.dead .ph-frame { filter: grayscale(1) contrast(1.1); }
+.stamp { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-18deg); font: 900 11px 'Courier New', monospace; letter-spacing: 1px; color: #d23a2c; border: 2px solid #d23a2c; padding: 2px 4px; background: rgba(240, 225, 195, .55); white-space: nowrap; mix-blend-mode: multiply; }
+/* голоси: кружечки над гравцем */
+.votes { position: absolute; left: 50%; top: -20px; transform: translateX(-50%); display: flex; gap: 3px; height: 14px; }
+.votes i { width: 13px; height: 13px; border-radius: 50%; background: var(--c, var(--red)); box-shadow: 0 0 8px var(--c, var(--red)), inset 0 -2px 3px rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .5); animation: pop .25s ease-out; }
+.votes i.mine { outline: 2px solid #fff; outline-offset: 1px; }
+@keyframes pop { from { transform: scale(0); } }
+.pl.target .ph-frame { box-shadow: 0 0 0 2px #ff5a48, 0 0 26px rgba(255, 70, 50, .85); }
+.pl.nominee .ph-frame { box-shadow: 0 0 0 2px var(--gold), 0 0 20px rgba(217, 178, 106, .7); }
+
+/* бічна панель: чат */
+.side { grid-area: side; display: flex; flex-direction: column; background: rgba(0, 0, 0, .6); border-left: 1px solid rgba(217, 178, 106, .15); min-height: 0; z-index: 5; }
+.side h3 { margin: 0; padding: 10px 14px; font: 700 13px 'Courier New', monospace; letter-spacing: 3px; color: var(--gold); border-bottom: 1px solid rgba(217, 178, 106, .15); }
+body.night .side h3 { color: #ff7a68; }
+.msgs { flex: 1; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.msg { font-size: 13.5px; }
+.msg b { font: 700 12px 'Courier New', monospace; }
+.msg.sys { font: italic 12.5px Georgia; color: var(--muted); text-align: center; }
+.chat-in { display: flex; gap: 6px; padding: 10px; border-top: 1px solid rgba(217, 178, 106, .15); }
+.chat-in input { flex: 1; min-width: 0; font: 14px Georgia; color: var(--ink); background: rgba(255, 255, 255, .06); border: 1px solid rgba(217, 178, 106, .3); padding: 7px 9px; border-radius: 3px; }
+
+/* низ: моя роль */
+.me { grid-area: me; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 14px 12px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); z-index: 5; }
+.role { width: 80px; height: 112px; perspective: 600px; cursor: pointer; flex: none; }
+.role .in { position: relative; width: 100%; height: 100%; transition: transform .6s; transform-style: preserve-3d; }
+.role.hide .in { transform: rotateY(180deg); }
+.role .f, .role .b { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 5px; box-shadow: 0 6px 14px rgba(0, 0, 0, .6); }
+.role .f { overflow: hidden; } .role .f svg, .deck svg { display: block; width: 100%; height: 100%; }
+.role .f .ic { font-size: 34px; filter: drop-shadow(0 2px 4px #000); }
+.role .f .rn { font: 700 11px 'Courier New', monospace; letter-spacing: 2px; color: var(--gold); }
+.role .b { transform: rotateY(180deg); background: repeating-linear-gradient(45deg, #5a1610 0 6px, #3d0e0a 6px 12px); border: 3px solid #e8dcc4; }
+.me .txt { max-width: 420px; }
+.me .txt .who { font: italic 700 18px Georgia; }
+.me .txt .what { font-size: 13px; color: var(--muted); }
+.me .act { display: flex; gap: 8px; }
+.btn.big { font-size: 15px; padding: 9px 18px; }
+.btn.red { background: var(--blood); border-color: #ff8a7a; }
+
+/* ранок: газета */
+.paper { position: absolute; left: 50%; top: 50%; width: min(560px, 88%); transform: translate(-50%, -50%) rotate(-2.5deg); z-index: 20; background: var(--paper); color: #1d160d; padding: 16px 22px 20px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .8); animation: paperIn 1s cubic-bezier(.2, .9, .3, 1.15); font-family: Georgia, serif; display: none; }
+body.morning .paper { display: block; }
+@keyframes paperIn { from { transform: translate(-50%, -50%) rotate(-560deg) scale(.1); opacity: 0; } }
+.paper .mast { text-align: center; font: 900 34px/1 'Times New Roman', serif; letter-spacing: 1px; border-bottom: 3px double #1d160d; padding-bottom: 6px; }
+.paper .dl { display: flex; justify-content: space-between; font: 11px 'Courier New', monospace; border-bottom: 1px solid #1d160d; padding: 3px 0; margin-bottom: 10px; }
+.paper h1 { margin: 0 0 6px; font: 900 30px/1.05 'Times New Roman', serif; text-transform: uppercase; text-align: center; }
+.paper .sub { text-align: center; font-style: italic; margin-bottom: 12px; }
+.paper .row { display: grid; grid-template-columns: 130px 1fr; gap: 14px; }
+.paper .pic { position: relative; height: 150px; background: #bba887; padding: 5px; }
+.paper .pic svg { width: 100%; height: 100%; filter: grayscale(1) contrast(1.2); background: linear-gradient(#8b7a5e, #4d4030); }
+.paper .pic .stamp { font-size: 13px; }
+.paper .cols { column-count: 2; column-gap: 14px; font-size: 12px; text-align: justify; line-height: 1.4; }
+.paper .cols p { margin: 0 0 6px; }
+
+/* колода ролей */
+.deck-wrap { position: fixed; inset: 48px 0 0 0; z-index: 30; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(ellipse 60% 60% at 50% 45%, rgba(255, 214, 150, .16), transparent 70%), linear-gradient(#21180f, #0b0805); }
+body.deckon .deck-wrap { display: flex; }
+.deck { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; max-width: 1180px; padding: 0 20px; }
+.deck > div { width: 132px; aspect-ratio: 250 / 350; border-radius: 8px; box-shadow: 0 14px 30px rgba(0, 0, 0, .7); transition: transform .25s; transform: rotate(var(--r)); }
+.deck > div:hover { transform: rotate(0) translateY(-10px) scale(1.12); z-index: 2; }
+.deck-note { font: italic 13px Georgia; color: var(--muted); }
+/* вкладки макета */
+.mock-note { position: fixed; right: 10px; bottom: 8px; z-index: 60; font: 11px 'Courier New', monospace; color: var(--muted); background: rgba(0, 0, 0, .6); padding: 3px 7px; }
+.phone-wrap { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; background: #050608; }
+body.phone .phone-wrap { display: grid; }
+.phone-wrap iframe { width: 390px; height: 780px; border: 10px solid #111; border-radius: 36px; box-shadow: 0 20px 60px rgba(0, 0, 0, .9); background: #000; }
+
+/* телефон (сторінка у вузькому вікні) */
+@media (max-width: 600px) {
+  #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "bar" "room" "me" "side"; }
+  .bar .tabs, .bar .ph, .bar .hide-m { display: none; }
+  .window { width: 70px; height: 100px; left: 3%; top: 3%; }
+  .table { width: 78%; aspect-ratio: .62; top: 50%; }
+  .pl { width: 74px; }
+  .ph-frame { width: 56px; height: 68px; padding: 3px 3px 10px; }
+  .pl .nm { font-size: 11px; margin-top: 3px; }
+  .pl .nm small { display: none; }
+  .votes { top: -17px; } .votes i { width: 10px; height: 10px; }
+  .center .t2 { font-size: 21px; }
+  .center .hint { display: none; }
+  .side { height: 150px; border-left: 0; border-top: 1px solid rgba(217, 178, 106, .15); }
+  .side h3 { padding: 6px 12px; font-size: 11px; }
+  .msgs { padding: 6px 10px; gap: 4px; } .msg { font-size: 12.5px; }
+  .chat-in { padding: 6px; }
+  .me { gap: 10px; padding: 6px 10px; }
+  .role { width: 52px; height: 72px; } .role .f .ic { font-size: 24px; } .role .f .rn { font-size: 9px; }
+  .me .txt .who { font-size: 15px; } .me .txt .what { font-size: 11.5px; }
+  .btn.big { font-size: 13px; padding: 7px 10px; }
+  .paper { padding: 10px 12px 14px; } .paper .mast { font-size: 22px; } .paper h1 { font-size: 20px; }
+  .paper .row { grid-template-columns: 90px 1fr; } .paper .pic { height: 105px; } .paper .cols { column-count: 1; font-size: 11px; }
+}
+</style></head>
+<body class="night">
+<div id="app">
+  <header class="bar">
+    <span>Кімната <b>NOIR7</b></span>
+    <span class="ph" id="ph">Ніч 2 · живих 7 з 9</span>
+    <span class="grow"></span>
+    <span class="tabs">
+      <button class="btn" data-s="night">Ніч (мафія)</button>
+      <button class="btn" data-s="morning">Ранок</button>
+      <button class="btn" data-s="day">Голосування</button>
+      <button class="btn" data-s="deck">Колода ролей</button>
+      <button class="btn" data-s="phone">Телефон</button>
+    </span>
+    <button class="btn" id="narr" title="Ведучий читає вголос">🎙 Ведучий</button>
+    <button class="btn hide-m">Гравці</button>
+    <button class="btn hide-m">Правила</button>
+  </header>
+
+  <section id="room">
+    <div class="wall"></div>
+    <div class="lamp"><i></i></div>
+    <div class="table"></div>
+    <div class="center"><div class="t1" id="c1">НІЧ 2</div><div class="t2" id="c2">Прокидається мафія</div><span class="tm" id="tm">⏱ 0:42</span>
+      <div class="hint" id="hint">ЛКМ по фото — голос · ПКМ — зняти голос</div></div>
+    <div id="players"></div>
+    <div class="paper" id="paper">
+      <div class="mast">ВЕЧІРНЄ МІСТО</div>
+      <div class="dl"><span>№ 3 · Ранок третього дня</span><span>Ціна — 2 копійки</span></div>
+      <h1>Цієї ночі вбито Остапа</h1>
+      <div class="sub">Поліція знайшла капелюх і записку без підпису. Комісар мовчить.</div>
+      <div class="row">
+        <div class="pic"><svg viewBox="0 0 100 120"><use href="#man"/></svg><span class="stamp">ЛІКВІДОВАНО</span></div>
+        <div class="cols">
+          <p>Тіло знайшли біля порту о шостій ранку. Сусіди кажуть, що вночі чули кроки під вікнами й тихий джаз з бару навпроти.</p>
+          <p>Остап був мирним жителем. Він останнім вимагав перевірити Марту — збіг? Місто вимагає відповідей.</p>
+          <p>Сьогодні о полудні — збори на площі. Хто не прийде, того запам’ятають.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <h3 id="chat-h">ЧАТ МАФІЇ · 🔒</h3>
+    <div class="msgs" id="msgs"></div>
+    <div class="chat-in"><input placeholder="Написати своїм…"><button class="btn">➤</button></div>
+  </aside>
+
+  <section class="me">
+    <div class="role" id="role" title="Натисніть — сховати / показати роль"><div class="in"><div class="f" id="role-f"></div><div class="b"></div></div></div>
+    <div class="txt"><div class="who" id="who">Ви — Дон мафії</div><div class="what" id="what">Вночі разом зі своїми обираєте жертву. Ще можете перевірити одного гравця: чи не комісар він.</div></div>
+    <div class="act" id="act"><button class="btn big">🔍 Перевірити</button></div>
+  </section>
+</div>
+<div class="deck-wrap"><div class="deck" id="deck"></div><div class="deck-note">Власні ілюстрації в стилі нуар · наведіть на карту</div></div>
+<div class="phone-wrap"><iframe id="phone-f"></iframe></div>
+<div class="mock-note">МАКЕТ · кліки по фото працюють</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="man" viewBox="0 0 100 120">
+      <path d="M8 120 C10 92 28 82 50 82 C72 82 90 92 92 120 Z" fill="#1c1712"/>
+      <path d="M42 80 L50 98 L58 80 Z" fill="#d9cdb4"/><path d="M48 84 L50 104 L52 84 Z" fill="#7a1a12"/>
+      <ellipse cx="50" cy="58" rx="16" ry="19" fill="#1c1712"/>
+      <ellipse cx="50" cy="40" rx="31" ry="6.5" fill="#120e0a"/>
+      <path d="M33 40 C33 22 38 16 50 16 C62 16 67 22 67 40 Z" fill="#120e0a"/>
+      <rect x="33" y="33" width="34" height="5" fill="#3a2a1a"/>
+    </symbol>
+    <symbol id="woman" viewBox="0 0 100 120">
+      <path d="M10 120 C14 94 30 84 50 84 C70 84 86 94 90 120 Z" fill="#1c1712"/>
+      <path d="M30 70 C26 50 32 30 50 30 C68 30 74 50 70 70 C66 80 34 80 30 70 Z" fill="#120e0a"/>
+      <ellipse cx="50" cy="58" rx="14" ry="17" fill="#1c1712"/>
+      <ellipse cx="44" cy="30" rx="27" ry="6" fill="#120e0a" transform="rotate(-10 44 30)"/>
+      <path d="M30 30 C31 18 40 13 50 14 C60 15 64 22 63 28 Z" fill="#120e0a"/>
+      <circle cx="58" cy="24" r="4" fill="#7a1a12"/>
+    </symbol>
+  </defs>
+</svg>
+
+<script src="mafia-roles.js"></script>
+<script>
+// ---------- дані макета ----------
+const P = [
+  { n: 'Я', w: 0, me: 1, role: 'don' }, { n: 'Марта', w: 1 }, { n: 'Тарас', w: 0 }, { n: 'Ліна', w: 1, ally: 1 },
+  { n: 'Остап', w: 0, dead: 1, died: 'вбитий вночі' }, { n: 'Богдан', w: 0 }, { n: 'Ірина', w: 1, dead: 1, died: 'вигнали вдень' }, { n: 'Степан', w: 0 }, { n: 'Оля', w: 1 },
+];
+const COLORS = ['#e74c3c', '#f39c12', '#9b59b6', '#3498db', '#1abc9c', '#e84393', '#f1c40f', '#00cec9', '#fd79a8'];
+let scene = 'night', votes = {};   // votes: хто → за кого
+const q = new URLSearchParams(location.search);
+const $ = s => document.querySelector(s);
+
+function layout() {
+  const box = $('#players'), room = $('#room').getBoundingClientRect(), por = room.height > room.width;
+  const cx = room.width / 2, cy = room.height * .52, rx = room.width * (por ? .4 : .36), ry = room.height * (por ? .4 : .37);
+  box.innerHTML = '';
+  P.forEach((p, i) => {
+    const a = Math.PI / 2 + i / P.length * Math.PI * 2;   // я — внизу
+    const el = document.createElement('div');
+    const cls = ['pl'];
+    if (p.me) cls.push('self');
+    if (p.dead) cls.push('dead');
+    if (scene === 'night' && !p.me && !p.ally && !p.dead) cls.push('sleep');
+    if (scene === 'night' && p.ally) cls.push('ally');
+    el.className = cls.join(' ');
+    el.style.left = (cx + Math.cos(a) * rx) + 'px'; el.style.top = (cy + Math.sin(a) * ry) + 'px';
+    el.style.setProperty('--r', ((i * 37) % 9 - 4) + 'deg');
+    const mine = Object.entries(votes).filter(([v, t]) => +t === i);
+    el.innerHTML = `<div class="ph-frame"><span class="clip"></span><svg viewBox="0 0 100 120"><use href="#${p.w ? 'woman' : 'man'}"/></svg>
+        ${p.dead ? `<span class="stamp">${p.died === 'вигнали вдень' ? 'ВИГНАНО' : 'ЛІКВІДОВАНО'}</span>` : ''}
+        <div class="votes">${mine.map(([v]) => `<i class="${+v === 0 ? 'mine' : ''}" style="--c:${COLORS[v]}" title="голос: ${P[v].n}"></i>`).join('')}</div></div>
+      <div class="nm">${p.n}<small>${p.dead ? p.died : p.me ? 'ви' : scene === 'night' && p.ally ? 'мафія' : ''}</small></div>`;
+    if (mine.length && scene !== 'morning') el.classList.add(scene === 'day' ? 'nominee' : 'target');
+    // ЛКМ — мій голос сюди (один голос, переноситься); ПКМ — зняти
+    el.onclick = () => { if (p.dead || scene === 'morning' || (scene === 'night' && (p.ally || p.me))) return; votes[0] = i; layout(); };
+    el.oncontextmenu = e => { e.preventDefault(); if (votes[0] === i) { delete votes[0]; layout(); } };
+    box.appendChild(el);
+  });
+}
+
+const CHAT = {
+  night: [['sys', 'Ніч 2. Мафія прокинулась. Цей чат бачите лише ви.'], [3, 'Остап учора тиснув на мене. Пропоную Тараса — він тихий, точно комісар.'], [0, 'Згоден, Тарас дивно мовчить.'], [3, 'Голосую.']],
+  morning: [['sys', 'Ранок третього дня. Місто прокидається.'], ['sys', 'Цієї ночі вбито Остапа (мирний).'], [1, 'Ну все, я ж казала, що Ірина була не мафією…'], [5, 'Остап підозрював Марту. Марто, поясни.']],
+  day: [['sys', 'Голосування. Висунуті: Марта, Тарас.'], [1, 'Я мирна! Тарас висунув мене, бо сам мафія.'], [2, 'Я комісар. Вчора перевірив Ліну — вона мафія. Голосуйте за неї завтра.'], [7, 'Чую комісара. Голосую за Марту — забагато крику.']],
+};
+function chat() {
+  $('#msgs').innerHTML = CHAT[scene].map(([w, t]) => w === 'sys' ? `<div class="msg sys">${t}</div>` : `<div class="msg"><b style="color:${COLORS[w]}">${P[w].n}:</b> ${t}</div>`).join('');
+}
+
+const SC = {
+  night: { body: 'night', c1: 'НІЧ 2', c2: 'Прокидається мафія', tm: '⏱ 0:42', hint: 'ЛКМ по фото — голос · ПКМ — зняти голос', ph: 'Ніч 2 · живих 7 з 9', chat: 'ЧАТ МАФІЇ · 🔒',
+    votes: { 3: 2 }, who: 'Ви — Дон мафії', what: 'Вночі разом зі своїми обираєте жертву. Ще можете перевірити одного гравця: чи не комісар він.', act: '<button class="btn big">🔍 Перевірити</button>',
+    say: 'Місто засинає. Прокидається мафія.' },
+  morning: { body: 'day morning', c1: 'РАНОК', c2: 'Місто прокидається', tm: '⏱ 0:08', hint: '', ph: 'Ранок 3 · живих 7 з 9', chat: 'ЧАТ МІСТА', votes: {},
+    who: 'Ви — Дон мафії', what: 'Удень ви — звичайний житель. Говоріть, як мирний.', act: '', say: 'Місто прокидається. Цієї ночі вбито Остапа.' },
+  day: { body: 'day', c1: 'ДЕНЬ 3 · ГОЛОСУВАННЯ', c2: 'Кого виганяємо?', tm: '⏱ 0:25', hint: 'ЛКМ — проголосувати · ПКМ — забрати голос', ph: 'День 3 · живих 7 з 9', chat: 'ЧАТ МІСТА',
+    votes: { 2: 1, 5: 1, 7: 1, 1: 2, 8: 2 }, who: 'Ви — Дон мафії', what: 'Голосуйте разом з містом. Хвилина на гравця: 1:00 (налаштування).', act: '<button class="btn big red">Висунути</button><button class="btn big">Пропустити</button>',
+    say: 'Голосування. Висунуті Марта і Тарас.' },
+};
+function show(s) {
+  document.body.classList.toggle('deckon', s === 'deck');
+  if (s === 'deck') { document.querySelectorAll('.tabs .btn').forEach(b => b.classList.toggle('on', b.dataset.s === s)); return; }
+  if (s === 'phone') { document.body.classList.add('phone'); const f = $('#phone-f'); if (!f.src) f.src = location.pathname + '?s=' + scene + '&embed'; return; }
+  document.body.classList.remove('phone');
+  scene = s; const c = SC[s];
+  document.body.className = c.body + (q.has('embed') ? ' embed' : '');
+  $('#c1').textContent = c.c1; $('#c2').textContent = c.c2; $('#tm').textContent = c.tm; $('#hint').textContent = c.hint;
+  $('#ph').textContent = c.ph; $('#chat-h').textContent = c.chat; $('#who').textContent = c.who; $('#what').textContent = c.what; $('#act').innerHTML = c.act;
+  votes = { ...c.votes };
+  document.querySelectorAll('.tabs .btn').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+  layout(); chat();
+}
+document.querySelectorAll('.tabs .btn').forEach(b => b.onclick = () => show(b.dataset.s));
+$('#role').onclick = () => $('#role').classList.toggle('hide');
+$('#narr').onclick = () => { try { const u = new SpeechSynthesisUtterance(SC[scene].say); u.lang = 'uk-UA'; u.rate = .9; u.pitch = .7; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* */ } };
+$('#paper').onclick = () => show('day');
+addEventListener('resize', layout);
+$('#role-f').innerHTML = MafiaCards.svg('don');
+$('#deck').innerHTML = MafiaCards.ROLES.map((r, i) => `<div style="--r:${(i - 3) * 2}deg">${MafiaCards.svg(r)}</div>`).join('');
+show(q.get('s') || 'night');
+if (q.get('s') === 'phone') show('phone');
+</script>
+</body></html>

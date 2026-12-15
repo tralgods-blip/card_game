@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мафія</title>
+<link rel="icon" href="img/icon-tab.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=2">
+<meta name="theme-color" content="#0b0f17">
+<link rel="stylesheet" href="css/style.css?v=139">
+<link rel="stylesheet" href="css/mafia.css?v=139">
+</head>
+<body class="mafia">
+
+<!-- ============ Старт ============ -->
+<section id="start" class="screen">
+  <div class="start-box">
+    <h1 class="logo mf-logo">Мафія</h1>
+    <div class="mf-sub">Місто засинає…</div>
+    <label class="field hidden">
+      <span>Ваше ім'я</span>
+      <input id="in-name" maxlength="16" autocomplete="nickname">
+    </label>
+    <button id="btn-create" class="btn primary big">Створити гру</button>
+    <div class="or">або</div>
+    <div class="join-row">
+      <input id="in-code" maxlength="8" placeholder="Код кімнати" autocapitalize="characters" spellcheck="false">
+      <button id="btn-join" class="btn big">Приєднатися</button>
+    </div>
+    <div id="resume" class="resume hidden"></div>
+    <div class="start-links">
+      <a class="btn link" href="index.html?menu">← Інші ігри</a>
+      <button class="btn link" data-open="rules">Правила гри</button>
+      <button class="btn link" data-open="deck">Ролі</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Лобі ============ -->
+<section id="lobby" class="screen hidden">
+  <div class="lobby-box">
+    <div class="lobby-head">
+      <div>
+        <div class="muted small">Код кімнати · Мафія</div>
+        <div id="l-code" class="room-code">·····</div>
+      </div>
+      <div class="lobby-share">
+        <button id="btn-copy" class="btn">Скопіювати посилання</button>
+        <div id="l-net" class="muted small"></div>
+      </div>
+    </div>
+    <h2>Гравці <span id="l-count" class="muted"></span></h2>
+    <ul id="l-seats" class="seats"></ul>
+    <div class="host-only lobby-tools">
+      <button id="btn-addbot" class="btn">+ Додати бота</button>
+    </div>
+    <div id="l-opts"></div>
+    <div class="lobby-actions">
+      <button id="btn-leave" class="btn">← Вийти</button>
+      <button id="btn-home" class="btn" title="Вийти з кімнати й повернутися до вибору гри">⌂ Головне меню</button>
+      <button class="btn" data-open="rules">Правила</button>
+      <button id="btn-start" class="btn primary host-only">Почати гру</button>
+      <div id="l-wait" class="muted client-only">Чекаємо, поки хост почне гру…</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Гра ============ -->
+<section id="game" class="screen hidden">
+  <header class="bar">
+    <button id="btn-menu" class="btn small" title="Меню">☰</button>
+    <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
+    <span id="g-round" class="muted"></span>
+    <span class="grow"></span>
+    <button id="btn-narr" class="btn small" title="Ведучий читає оголошення вголос">🎙</button>
+    <button id="btn-sound" class="btn small icon" title="Звук"></button>
+    <button class="btn small host-only" data-open="players">Гравці</button>
+    <button class="btn small" data-open="log">Журнал</button>
+    <button class="btn small" data-open="rules">Правила</button>
+  </header>
+
+  <section id="room">
+    <div class="wall"></div>
+    <div class="lamp"><i></i></div>
+    <div class="table"></div>
+    <div id="center"><div class="t1" id="c1"></div><div class="t2" id="c2"></div><span class="tm hidden" id="g-timer"></span><div class="hint" id="hint"></div></div>
+    <div id="players"></div>
+    <div id="paper" class="hidden"></div>
+  </section>
+
+  <aside id="side">
+    <h3 id="chat-h">ЧАТ МІСТА</h3>
+    <div id="msgs"></div>
+    <form id="chat-form"><input id="chat-in" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Написати…"><button class="btn small" type="submit">➤</button></form>
+  </aside>
+
+  <section id="me">
+    <div class="role" id="role" title="Натисніть — сховати / показати роль"><div class="in"><div class="f" id="role-f"></div><div class="b"></div></div></div>
+    <div class="txt"><div class="who" id="who"></div><div class="what" id="what"></div><div class="notes" id="notes"></div></div>
+    <div class="act" id="actions"></div>
+  </section>
+</section>
+
+<div id="modal-info" class="overlay hidden"><div class="modal"></div></div>
+<div id="modal-phase" class="overlay hidden"><div class="modal"></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<template id="rules-tpl">
+  <h2>Правила «Мафії»</h2>
+  <p>У місті живуть <b>мирні</b>, серед них ховається <b>мафія</b>. Вночі мафія вбиває, вдень місто голосує, кого вигнати. Ролі таємні — свою бачиш лише ти.</p>
+  <h3>Ролі</h3>
+  <div class="rule-roles" id="rule-roles"></div>
+  <ul>
+    <li><b>Мирний</b> — нічної дії нема. Вдень шукає мафію й голосує.</li>
+    <li><b>Мафія</b> — бачить своїх. Вночі разом голосує, кого вбити: клік лівою по фото — голос (над гравцем загорається кружечок), правою (чи ще раз по тому самому на телефоні) — зняти. Нічия — мафія не домовилась, ніхто не гине. Має свій прихований чат.</li>
+    <li><b>Дон</b> — голова мафії: голосує разом з мафією і ще перевіряє одного гравця — чи не комісар він.</li>
+    <li><b>Комісар</b> — щоночі перевіряє одного гравця й дізнається: мафія він чи ні.</li>
+    <li><b>Лікар</b> — щоночі лікує одного (можна себе). Якщо в нього стріляли — виживає. Одного й того самого дві ночі поспіль лікувати не можна.</li>
+    <li><b>Коханка</b> — грає за місто. Щоночі приходить до одного гравця: цієї ночі його дія не спрацює (мафіозі не голосує, комісар не перевіряє…), а вдень у нього <b>алібі</b> — він не голосує, і за нього не голосують.</li>
+    <li><b>Маніяк</b> — сам за себе. Щоночі окремо вбиває одного. Комісар бачить його як «не мафія». Виграє, коли лишиться один на один.</li>
+  </ul>
+  <h3>Скільки кого</h3>
+  <table class="rules-table" id="rule-table"></table>
+  <p class="muted small">Хост може змінити кількість ролей у лобі.</p>
+  <h3>Хід гри</h3>
+  <ul>
+    <li><b>Ніч</b> — місто спить, нічні ролі роблять свій вибір (час — у налаштуваннях). Коли всі обрали, ніч закінчується раніше.</li>
+    <li><b>Ранок</b> — газета: кого вбили цієї ночі. Роль убитого відкривається (якщо так у налаштуваннях).</li>
+    <li><b>День</b> — обговорення в чаті й голосування: клік по фото — голос за вигнання, «Пропустити» — ні за кого. Час — хвилини на кожного живого гравця (налаштування). Вигнати можна, лише якщо за гравця більше голосів, ніж «пропустити», і він один такий. Нічия — переголосування між лідерами; знову нічия — ніхто не йде.</li>
+    <li><b>Останнє слово</b> — вигнаний може написати в чат, потім вибуває.</li>
+    <li>Вибулі бачать усі ролі, але писати в чат міста вже не можуть.</li>
+  </ul>
+  <h3>Перемога</h3>
+  <ul>
+    <li><b>Місто</b> — коли не лишилось ні мафії, ні маніяка.</li>
+    <li><b>Мафія</b> — коли її стільки ж, скільки решти (і маніяка нема).</li>
+    <li><b>Маніяк</b> — коли лишився сам на сам з одним гравцем.</li>
+  </ul>
+  <h3>Кімната</h3>
+  <ul>
+    <li>Від 4 до 15 гравців, боти заповнюють стіл. Ведучий (🎙) читає оголошення вголос.</li>
+    <li>Кнопка <b>«Гравці»</b> (у хоста): <i>Кікнути</i>, <i>Передати хост</i>, <i>Пауза</i>. Хтось відключився — за нього грає бот.</li>
+  </ul>
+</template>
+
+<script src="js/account.js?v=139"></script>
+<script src="js/roomtime.js?v=139"></script>
+<script src="js/roomsync.js?v=139"></script>
+<script src="js/chat.js?v=139"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>window.NET_PREFIX = 'mafia-noir-ua-';</script>
+<script src="js/mafia-engine.js?v=139"></script>
+<script src="js/mafia-bot.js?v=139"></script>
+<script src="js/mafia-cards.js?v=139"></script>
+<script src="js/turn.js?v=139"></script>
+<script src="js/net.js?v=139"></script>
+<script src="js/mirror.js?v=139"></script>
+<script src="js/mafia-app.js?v=139"></script>
+</body>
+</html>

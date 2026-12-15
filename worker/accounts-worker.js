@@ -10,7 +10,7 @@
  * Відповідь: {ok:true, created?} або {err:'pin'|'taken'|'limit'|'bad'} */
 const ALLOWED = ['https://tralgods-blip.github.io', 'http://127.0.0.1:8765', 'http://localhost:8765'];
 const MAX_FAILS = 8, LOCK_SEC = 900;
-const GAMES = ['bridge', 'liar', 'bj', 'durak', 'holdem'], ROOMS_MAX = 8, DATA_MAX = 400000, okCode = c => typeof c === 'string' && /^[A-Z0-9]{3,8}$/.test(c);
+const GAMES = ['bridge', 'liar', 'bj', 'durak', 'holdem', 'mafia'], ROOMS_MAX = 8, DATA_MAX = 400000, okCode = c => typeof c === 'string' && /^[A-Z0-9]{3,8}$/.test(c);
 
 const normLogin = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 24);
 const okKey = k => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k);

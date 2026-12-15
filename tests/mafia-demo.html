@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Мафія — демо</title>
+<style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head>
+<body><iframe id="f"></iframe>
+<script>
+// ?n=10 гравців · &role=mafia|don|sheriff|doctor|citizen (моя роль) · &phase=night|morning|day|revote|end · &dead (я вибув) · &w=&h=
+const q = new URLSearchParams(location.search), n = +(q.get('n') || 10);
+localStorage.setItem('bridge.name', 'Я');
+localStorage.removeItem('mafia.host.v1');
+localStorage.setItem('mafia.narr', '0');
+const f = document.getElementById('f');
+f.onload = () => {
+  const w = f.contentWindow, D = w.MafiaDebug, E = D.E, B = w.MafiaBot;
+  w.Account.set('я', '1111', false);
+  w.document.getElementById('btn-create').click();
+  for (let k = 1; k < n; k++) D.hostAddBot();
+  D.hostStart();
+  const g = D.H.game;
+  if (q.has('role')) { const r = q.get('role'), k = g.players.findIndex((p, i) => i && p.role === r); if (k > 0) { g.players[k].role = g.players[0].role; g.players[0].role = r; } }
+  const bots = () => { for (let r = 0; r < 3; r++) g.players.forEach((p, i) => { if (i && p.alive) { const a = B.decide(E.view(g, i)); if (a) E.act(g, i, a); } }); };
+  const ph = q.get('phase') || 'night';
+  if (ph !== 'night' || q.has('nb')) bots();
+  if (ph !== 'night') { E.endPhase(g); }
+  if (ph === 'day' || ph === 'revote' || ph === 'end') { E.endPhase(g); bots(); }
+  if (ph === 'end') { let k = 0; while (g.phase !== 'matchOver' && k++ < 200) { bots(); E.endPhase(g); } }
+  if (q.has('dead')) g.players[0].alive = false, g.players[0].death = { how: 'night', day: 1 };
+  D.H.chat = [];
+  ['Я мирний, клянусь.', 'Марта поводиться дивно.', 'Давайте без поспіху.'].forEach((t, k) => D.H.chat.push({ id: 'd' + k, name: g.players[k + 1].name, text: t, ts: Date.now() - 9000 + k * 1000 }));
+  w.Chat.receive(D.H.chat, true);
+  D.H.phaseKey = 'x'; clearTimeout(D.H.phaseTimer); D.H.plan = null;
+  D.hostChanged();
+  if (q.has('measure')) setTimeout(() => {
+    const W = w.innerWidth, out = [];
+    w.document.querySelectorAll('body *').forEach(el => { const r = el.getBoundingClientRect(); if (r.right > W + 1 && r.width) out.push(el.tagName + '#' + el.id + '.' + el.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
+    const pre = document.createElement('pre'); pre.id = 'measure'; pre.textContent = 'W=' + W + ' scroll=' + w.document.documentElement.scrollWidth + '\n' + out.slice(0, 30).join('\n');
+    document.body.appendChild(pre);
+  }, 500);
+};
+if (q.has('w')) { f.style.width = q.get('w') + 'px'; f.style.height = (q.get('h') || 844) + 'px'; }
+f.src = '../mafia.html';
+</script></body></html>
