@@ -74,6 +74,14 @@
     if (repeat) t.repeat.set(repeat, repeat);
     return t;
   }
+  // карти в HQ: легкий лак (блік від лампи), тиснення «полотно»; без HQ — матові, як були
+  function cardQuality(s, m, isBack) {
+    const q = s.hq;
+    m.roughness = q ? (isBack ? .5 : .6) : (isBack ? .65 : .9);
+    m.clearcoat = q ? .35 : 0; m.clearcoatRoughness = .28;
+    m.bumpMap = q ? s.linen : null; m.bumpScale = .25;
+    m.needsUpdate = true;
+  }
   function applyQuality(s) {
     const { THREE } = s;
     s.hq = hq;
@@ -88,8 +96,12 @@
     s.lamp.shadow.radius = hq ? 9 : 6;
     s.lamp.shadow.mapSize.set(hq ? 4096 : 2048, hq ? 4096 : 2048);
     if (s.lamp.shadow.map) { s.lamp.shadow.map.dispose(); s.lamp.shadow.map = null; }
-    s.backMat.roughness = hq ? .42 : .65;
-    s.cards.forEach(r => { r.faceMat.roughness = hq ? .55 : .9; r.faceMat.needsUpdate = true; });
+    cardQuality(s, s.backMat, true);
+    s.cards.forEach(r => {
+      cardQuality(s, r.faceMat);
+      r.edge.visible = hq;
+      if (r.c && r.faceMat.map !== s.backTex) r.faceMat.map = s.faceTex(r.c);   // чіткіша / звичайна текстура
+    });
     if (s.portrait != null) buildTable(s);
     document.body.classList.toggle('b3d-hq', hq);
   }
@@ -196,12 +208,13 @@
   function makeCardsKit(s) {
     const { THREE } = s, E = window.Engine, cache = {};
     s.faceTex = c => {
-      const k = c.r + c.s;
+      const Q = s.hq ? 2 : 1, k = c.r + c.s + Q;   // HQ — текстура вдвічі чіткіша
       if (cache[k]) return cache[k];
       const col = RED[c.s] ? '#c8202c' : '#16161a', sy = E.SUIT_SYM[c.s], lb = E.RANK_SHORT[c.r], pic = 'JQKA'.includes(c.r);
       let img = null;
-      const draw = (x, w, h) => {
-        x.clearRect(0, 0, w, h);
+      const draw = (x, W, H) => {
+        x.setTransform(Q, 0, 0, Q, 0, 0); x.clearRect(0, 0, 256, 364);
+        const w = 256, h = 364;
         rr(x, 2, 2, w - 4, h - 4, 22); x.fillStyle = '#fdfcf8'; x.fill(); x.strokeStyle = '#cfcabd'; x.lineWidth = 3; x.stroke();
         if (img) { x.save(); rr(x, 2, 2, w - 4, h - 4, 22); x.clip(); x.drawImage(img, 0, 0, w, h); x.restore(); }
         x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -212,8 +225,9 @@
         if (pic) { x.font = '92px "Segoe UI Symbol", "DejaVu Sans", sans-serif'; x.textAlign = 'right'; x.fillText(sy, w - 12, h - 14); }
         else { x.font = '180px "Segoe UI Symbol", "DejaVu Sans", sans-serif'; x.textBaseline = 'middle'; x.fillText(sy, w / 2, h * .58); }
       };
-      const t = cache[k] = s.canvasTex(256, 364, draw);
-      if (pic) { const im = new Image(); im.onload = () => { img = im; draw(t.image.getContext('2d'), 256, 364); t.needsUpdate = true; }; im.src = `img/cards/${c.r}${c.s}.png`; }
+      const t = cache[k] = s.canvasTex(256 * Q, 364 * Q, draw);
+      if (Q > 1) t.generateMipmaps = true;
+      if (pic) { const im = new Image(); im.onload = () => { img = im; draw(t.image.getContext('2d'), 256 * Q, 364 * Q); t.needsUpdate = true; }; im.src = `img/cards/${c.r}${c.s}.png`; }
       return t;
     };
     s.backTex = s.canvasTex(256, 364, (x, w, h) => {
@@ -224,7 +238,20 @@
       x.restore(); rr(x, 26, 26, w - 52, h - 52, 10); x.strokeStyle = 'rgba(242,193,78,.7)'; x.lineWidth = 4; x.stroke();
     });
     s.cardGeo = new THREE.PlaneGeometry(CW, CH);
-    s.backMat = new THREE.MeshStandardMaterial({ map: s.backTex, color: 0xd8d5ce, roughness: .65, alphaTest: .5 });
+    s.backMat = new THREE.MeshPhysicalMaterial({ map: s.backTex, color: 0xd8d5ce, roughness: .65, alphaTest: .5 });
+    // HQ: тиснення «полотно», як у справжніх картах (дрібна сітка) — ловить світло лампи
+    s.linen = (() => { const t = s.canvasTex(256, 256, (x, w, h) => {
+      x.fillStyle = '#808080'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < w; i += 4) { x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect(i, 0, 1.5, h); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, i, w, 1.5); }
+    }); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 4.2); return t; })();
+    // торець карти (товщина картону) — лише в HQ
+    { const r = .05, w = CW / 2, h = CH / 2, sh = new THREE.Shape();
+      sh.moveTo(-w + r, -h); sh.lineTo(w - r, -h); sh.quadraticCurveTo(w, -h, w, -h + r); sh.lineTo(w, h - r); sh.quadraticCurveTo(w, h, w - r, h);
+      sh.lineTo(-w + r, h); sh.quadraticCurveTo(-w, h, -w, h - r); sh.lineTo(-w, -h + r); sh.quadraticCurveTo(-w, -h, -w + r, -h);
+      s.edgeGeo = new THREE.ExtrudeGeometry(sh, { depth: .0056, bevelEnabled: false, curveSegments: 4 });
+      s.edgeGeo.rotateX(-Math.PI / 2); s.edgeGeo.translate(0, -.0028, 0);
+      // лише бічні стінки (група 1): кришки (група 0) сховані — інакше вони мерехтять крізь лицьову/сорочку
+      s.edgeMat = [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: .7 })]; }
     s.BASE = new THREE.Color(0xcfcbc2); s.DIM = new THREE.Color(0x6e6c66);
     s.GLOW = { combo: 0x2fbf62, sel: 0xf2b53e };   // щойно взяту не світимо — досить того, що вона трохи піднята
     // м'яке світіння навколо карти (розмита рамка, прозоре в центрі) — як тінь-обвідка в 2D
@@ -236,7 +263,7 @@
   }
   function makeCard(s, id, c, at) {
     const { THREE } = s, obj = new THREE.Group();
-    const faceMat = new THREE.MeshStandardMaterial({ color: s.BASE.clone(), roughness: s.hq ? .55 : .9, alphaTest: .5, map: c ? s.faceTex(c) : s.backTex });
+    const faceMat = new THREE.MeshPhysicalMaterial({ color: s.BASE.clone(), roughness: s.hq ? .55 : .9, alphaTest: .5, map: c ? s.faceTex(c) : s.backTex });
     const face = new THREE.Mesh(s.cardGeo, faceMat), back = new THREE.Mesh(s.cardGeo, s.backMat);
     face.rotation.x = -Math.PI / 2; back.rotation.x = Math.PI / 2;
     face.position.y = .003; back.position.y = -.003;
@@ -245,10 +272,12 @@
     // обвідка (вибрана / можна докинути / щойно взята) — кольорова пластина під картою, трохи більша
     const halo = new THREE.Mesh(s.haloGeo, new THREE.MeshBasicMaterial({ map: s.glowTex, color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     halo.rotation.x = -Math.PI / 2; halo.position.y = -.004; halo.visible = false;
-    obj.add(face, back, halo);
+    const edge = new THREE.Mesh(s.edgeGeo, s.edgeMat); edge.visible = !!s.hq; edge.castShadow = true;
+    obj.add(face, back, halo, edge);
+    cardQuality(s, faceMat);
     obj.position.copy(at.pos); obj.rotation.set(at.rot.x, at.rot.y, at.rot.z); obj.scale.setScalar(at.sc || 1);
     s.scene.add(obj);
-    const rec = { obj, faceMat, face, back, halo, tw: null, key: '', c };
+    const rec = { obj, faceMat, face, back, halo, edge, tw: null, key: '', c };
     s.cards.set(id, rec);
     return rec;
   }
@@ -433,6 +462,7 @@
         rec = makeCard(s, id, w.c, at);
         if (!first) { moveTo(rec, w, w.kind === 'pile' ? 640 : 560, w.kind === 'pile' ? .9 : .5, delay); return; }
       }
+      if (w.c) rec.c = w.c;
       if (w.c && rec.faceMat.map === s.backTex) { rec.faceMat.map = s.faceTex(w.c); rec.faceMat.needsUpdate = true; }
       rec.faceMat.color.copy(w.dim ? s.DIM : s.BASE);
       const gc = s.GLOW[w.glow];
