@@ -530,7 +530,7 @@
     if (H.seats.length < E.MIN_PLAYERS) { toast(`Потрібно щонайменше ${E.MIN_PLAYERS} гравці — додайте ботів`); return; }
     H.specs.forEach(x => { if (H.seats.length < E.MAX_PLAYERS) H.seats.push({ token: x.token, name: uniqName(x.name), kind: 'human', conn: x.conn, online: true, login: x.login }); });
     H.specs = [];
-    H.chat = (H.chat || []).filter(m => m.team == null);
+    H.chat = [];   // нова гра — чистий чат і журнал
     H.game = E.newMatch(H.seats.map(s => ({ name: s.name, isBot: s.kind === 'bot' })), H.opts);
     H.phaseKey = null;
     hostChanged();
@@ -639,6 +639,11 @@
     renderAll();
   }
   function setView(v) {
+    // нова гра (інший match) — чат, системні рядки й журнал з нуля
+    if (v && v.match && App.matchId !== v.match) {
+      if (App.matchId) { Chat.reset(); App.sys = []; App.seenVotes = new Set(); App.pick = null; App.phaseSeen = null; App.endKey = null; App.paperKey = null; if (App.infoKind === 'log') $('#modal-info').classList.add('hidden'); }
+      App.matchId = v.match;
+    }
     App.view = v;
     App.deadline = v && v.left != null && !v.paused ? Date.now() + v.left : 0;
     keepAwake(true);

@@ -46,7 +46,7 @@
     ROLES.forEach(k => { for (let j = 0; j < cnt[k]; j++) deck.push(k); });
     shuffle(deck, rng);
     const g = {
-      opts: o, counts: cnt, day: 1, phase: 'night', seq: 0, feed: [],
+      id: Math.random().toString(36).slice(2, 10), opts: o, counts: cnt, day: 1, phase: 'night', seq: 0, feed: [],
       players: players.map((p, i) => ({ name: p.name, isBot: !!p.isBot, role: deck[i], alive: true, left: false, death: null })),
       night: { votes: {}, act: {}, check: {} }, dayVotes: {}, cands: null, revoted: false, exiled: -1, alibi: -1, lastHeal: -1,
       notes: {}, morning: null, hist: [], result: null,
@@ -266,7 +266,7 @@
       notes: (g.notes[i] || []).slice(),
       cands: g.cands, exiled: g.exiled, alibi: g.alibi, lastHeal: me && me.role === 'doctor' ? g.lastHeal : -1,
       morning: g.morning, hist: g.hist, result: g.result,
-      feed: g.feed.slice(-120),
+      feed: g.feed.slice(-120), match: g.id,
     };
     return v;
   }
