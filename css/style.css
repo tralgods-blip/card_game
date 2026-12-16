@@ -846,6 +846,7 @@ body.in-game.liar-out #game > .bar, body.in-game.bj-out #game > .bar { position:
 .chat-say::after { content: ''; position: absolute; left: calc(50% + var(--ax, 0px)); bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: rgba(255, 255, 255, .72); }
 .chat-say.below::after { bottom: auto; top: -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: rgba(255, 255, 255, .72); }
 .chat-say.at-btn { background: rgba(255, 248, 220, .75); }
+.chat-say.full { max-width: 300px; }
 @media (max-width: 600px) {
   #chat-panel { left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; height: min(62vh, 480px); }
   .chat-say { max-width: 180px; font-size: 13px; }

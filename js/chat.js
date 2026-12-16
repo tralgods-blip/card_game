@@ -102,7 +102,8 @@
     const b = document.createElement('div');
     b.className = 'chat-say' + (el ? '' : ' at-btn') + (m.team != null ? ' team' : '');
     if (m.team != null) b.style.setProperty('--tc', tInfo(m.team).c);
-    b.innerHTML = (m.team != null ? '🤝 ' : '') + (el ? '' : `<b>${esc(m.name)}:</b> `) + esc(m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text);
+    b.innerHTML = (m.team != null ? '🤝 ' : '') + (el ? '' : `<b>${esc(m.name)}:</b> `) + esc(cfg && cfg.fullBubbles || m.text.length <= 90 ? m.text : m.text.slice(0, 88) + '…');
+    if (cfg && cfg.fullBubbles) b.classList.add('full');
     document.body.appendChild(b);
     const w = b.offsetWidth, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, r.left + r.width / 2));
     const below = r.top < b.offsetHeight + 16;
@@ -110,7 +111,7 @@
     b.style.left = x + 'px';
     b.style.top = (below ? r.bottom + 10 : r.top - 8) + 'px';
     b.style.setProperty('--ax', (r.left + r.width / 2 - x) + 'px');
-    const ms = Math.min(7000, 3000 + m.text.length * 45);
+    const ms = cfg && cfg.fullBubbles ? Math.min(14000, 3000 + m.text.length * 55) + 3000 : Math.min(7000, 3000 + m.text.length * 45);
     b.animate([{ opacity: 0, transform: `translate(-50%, ${below ? '0' : '-100%'}) scale(.5)` }, { opacity: 1, transform: `translate(-50%, ${below ? '0' : '-100%'}) scale(1.05)`, offset: .06 },
       { opacity: 1, transform: `translate(-50%, ${below ? '0' : '-100%'}) scale(1)`, offset: .9 }, { opacity: 0, transform: `translate(-50%, ${below ? '0' : '-100%'}) scale(.96)` }],
       { duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.then(() => b.remove(), () => b.remove());

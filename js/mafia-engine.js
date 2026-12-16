@@ -187,7 +187,7 @@
     let w = null;
     if (!maf && !man) w = 'town';
     else if (man && al.length <= 2) w = 'maniac';
-    else if (!man && maf >= al.length - maf) w = 'mafia';
+    else if (!man && al.length - maf <= 1) w = 'mafia';   // мафія виграє, коли проти неї лишився один (або жодного)
     else if (!maf && man && al.length <= 2) w = 'maniac';
     if (!w) return false;
     const team = r => w === 'town' ? !isMafia(r) && r !== 'maniac' : w === 'mafia' ? isMafia(r) : r === 'maniac';

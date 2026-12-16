@@ -636,7 +636,6 @@
     history.replaceState(null, '', location.pathname);
     try { speechSynthesis.cancel(); } catch (e) { /* */ }
     keepAwake(false);
-    if (typeof Mafia3D !== 'undefined') Mafia3D.reset();
     renderAll();
   }
   function setView(v) {
@@ -843,26 +842,25 @@
     return ['', ''];
   }
 
+  // фото гравців — великою сіткою посередині: підбираємо кількість стовпців, за якої картки найбільші
   function layoutPlayers(v) {
-    const room = $('#room').getBoundingClientRect(), N = v.players.length, me = v.seat;
-    const por = room.height > room.width * 1.05;
-    const pw = innerWidth <= 700 ? 72 : 104;
-    const cx = room.width / 2, cy = room.height * .5;
-    // top player must clear the lamp shade (css: height 8% + ~14px shade) + half card height + 15px gap
-    const minTop = pw <= 72 ? Math.max(100, room.height * 0.08 + 69) : Math.max(130, room.height * 0.08 + 84);
-    const rx = Math.max(60, room.width / 2 - pw * .62), ry = Math.max(60, room.height / 2 - minTop);
-    const tbl = $('#room .table');
-    tbl.style.width = (rx * 2 * (por ? .72 : .78)) + 'px';
-    tbl.style.aspectRatio = por ? (rx / ry).toFixed(3) : Math.min(2.4, rx / ry * 1.02).toFixed(3);
-    const base = me >= 0 ? me : 0, pos = {};
-    for (let k = 0; k < N; k++) {
-      const i = (base + k) % N, a = Math.PI / 2 + k / N * Math.PI * 2;
-      pos[i] = { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry };
+    const room = $('#room'), box = $('#players'), N = v.players.length;
+    const W = room.clientWidth - 24, H = room.clientHeight - $('#center').offsetHeight - 24;
+    const phone = innerWidth <= 700, extra = phone ? 54 : 60;   // підпис + кружечки голосів над фото
+    let best = 60, bc = N;
+    for (let c = 1; c <= N; c++) {
+      const rows = Math.ceil(N / c);
+      const byW = (W - (c - 1) * (phone ? 8 : 18)) / c - (phone ? 10 : 22);
+      const byH = ((H - (rows - 1) * (phone ? 6 : 10)) / rows - extra) / 1.2;
+      const cw = Math.min(byW, byH, phone ? 120 : 190);
+      if (cw > best) { best = cw; bc = c; }
     }
-    return pos;
+    box.style.setProperty('--cw', Math.max(42, Math.floor(best)) + 'px');
+    box.style.setProperty('--cols', bc);
   }
   function renderPlayers(v) {
-    const pos = layoutPlayers(v), night = v.phase === 'night', me = v.seat, c = v.can || {};
+    layoutPlayers(v);
+    const night = v.phase === 'night', me = v.seat, c = v.can || {};
     const myP = me >= 0 ? v.players[me] : null, iAlive = myP && myP.alive;
     const votes = {}; Object.entries(v.votes || {}).forEach(([w, t]) => { (votes[t] = votes[t] || []).push(+w); });
     const notes = {};
@@ -904,7 +902,7 @@
       if (v.alibi === i && p.alive && v.phase !== 'night') tag += '<span class="tag alibi">💋 алібі</span>';
       const circles = vs.map(w => { const k = (v.phase === 'night' ? 'n' : 'd') + v.day + ':' + w + '>' + i, fresh = !seen.has(k); seenNow.add(k); return `<i class="${w === me ? 'mine' : ''}${fresh ? ' new' : ''}" style="--c:${colorOf(w)}" title="${esc(plainName(v, w))}"></i>`; }).join('');
     App.seenVotes = seenNow;
-      return `<div class="${cls.join(' ')}" data-seat="${i}" style="left:${pos[i].x}px;top:${pos[i].y}px;--r:${(hashStr(p.name) % 9) - 4}deg">
+      return `<div class="${cls.join(' ')}" data-seat="${i}" style="--r:${(hashStr(p.name) % 7) - 3}deg">
         <span class="pl-anchor opp" data-seat="${i}"></span>
         <div class="ph-frame"><span class="clip"></span><svg class="sil" viewBox="0 0 100 120"><use href="#${silOf(p.name)}"/></svg><span class="num">№${i + 1}</span>
           ${!p.alive ? `<span class="stamp">${p.death && p.death.how === 'exile' ? 'ВИГНАНО' : p.left ? 'ВИЙШОВ' : 'ЛІКВІДОВАНО'}</span>` : ''}
@@ -968,7 +966,6 @@
     renderChat();
     tickTimer();
     renderEnd(v);
-    if (typeof Mafia3D !== 'undefined') Mafia3D.render(v);
   }
   // на зміну фази: ведучий, звук, системний рядок у чаті
   function phaseEffects(v) {
@@ -1168,7 +1165,6 @@
     $('#btn-start').onclick = hostStart;
     $('#btn-leave').onclick = leave;
     $('#btn-home').onclick = () => { leave(); location.href = 'index.html?menu'; };
-    const b3d = $('#btn-3d'); if (b3d) b3d.onclick = () => typeof Mafia3D !== 'undefined' && Mafia3D.toggle();
     $('#btn-copy').onclick = () => {
       const url = location.origin + location.pathname + '?room=' + App.code;
       (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Посилання скопійовано'), () => toast(url, 6000));
@@ -1268,6 +1264,7 @@
     view: () => App.view,
     myName: () => { const v = App.view, L = App.lobby; if (v && v.seat >= 0 && v.players[v.seat]) return v.players[v.seat].name; return L && L.seats && L.seats[L.me] ? L.seats[L.me].name : ''; },
     teamInfo: () => ({ n: 'Мафія', c: '#e0473a' }),
+    fullBubbles: true,   // у хмаринці — увесь текст, і тримається на 3 с довше
   });
 
   window.MafiaDebug = { App, H, E, act, hostTransfer, clientFailover, hostResume, clientJoin, hostCreate, hostAddBot, hostStart, hostChanged, hostKick, hostToLobby, hostTogglePause, hostSetOpt, openInfo, leave, botTick };

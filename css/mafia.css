@@ -1,4 +1,4 @@
-/* «Мафія» — стиль «Нуар»: ніч у синіх тонах, день у сепії, лампа над столом, досьє-фото, газета зранку. */
+/* «Мафія» — стиль «Нуар»: ніч у синіх тонах, день у сепії, досьє-фото великою сіткою, газета зранку. */
 body.mafia { --ink: #efe4cf; --muted: #a99a80; --gold: #d9b26a; --panel: rgba(24, 18, 12, .92); --blood: #8e1b12; --paper: #e9dcc0;
   background: #07080b; color: var(--ink); font-family: Georgia, 'Times New Roman', serif; }
 body.mafia::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 90; opacity: .12; mix-blend-mode: overlay;
@@ -32,32 +32,12 @@ body.mafia .bar { background: rgba(0, 0, 0, .55); border-bottom: 1px solid rgba(
 body.mafia .bar-code b { color: var(--gold); }
 #g-round { font-style: italic; }
 #btn-narr.off { opacity: .45; }
-#room { grid-area: room; position: relative; overflow: hidden; min-height: 0; }
+#room { grid-area: room; position: relative; overflow: hidden; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; }
 .wall { position: absolute; inset: 0; transition: background 1.2s; }
 body.mf-night .wall { background: radial-gradient(ellipse 60% 55% at 50% 48%, rgba(80, 110, 160, .18), transparent 70%), linear-gradient(#0b1220, #05070c); }
 body.mf-day .wall { background: radial-gradient(ellipse 65% 60% at 50% 45%, rgba(255, 220, 160, .26), transparent 72%), linear-gradient(#3a2c1c, #160f08); }
-/* Шнур */
-.lamp { position: absolute; left: 50%; top: 0; width: 2px; height: 11%; background: linear-gradient(#2d2d2d, #111); transform-origin: top; animation: mfSway 7s ease-in-out infinite; z-index: 1; margin-left: -1px; }
-/* Трапецієподібний абажур */
-.lamp::before { content: ''; position: absolute; left: 50%; top: calc(100% - 3px); width: 84px; height: 44px; margin-left: -42px; clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); background: linear-gradient(to bottom, #4e2e10 0%, #2a1508 55%, #110903 100%); filter: drop-shadow(0 4px 16px rgba(255, 185, 60, .5)) drop-shadow(0 -1px 4px rgba(200, 155, 30, .2)); }
-/* Лампочка в абажурі */
-.lamp::after { content: ''; position: absolute; left: 50%; top: calc(100% - 7px); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: rgba(255, 248, 200, .95); box-shadow: 0 0 8px 5px rgba(255, 220, 100, .85), 0 0 26px 14px rgba(255, 190, 50, .38); z-index: 2; }
-/* Промінь світла нижче абажура */
-.lamp i { position: absolute; left: 50%; top: 100%; margin-top: 41px; width: 1400px; height: 900px; margin-left: -700px; pointer-events: none; background: radial-gradient(ellipse 36% 44% at 50% 0, rgba(255, 214, 150, .24), transparent 68%); }
-/* Ніч */
-body.mf-night .lamp::before { background: linear-gradient(to bottom, #1e2840 0%, #0d1826 55%, #060c14 100%); filter: drop-shadow(0 4px 16px rgba(130, 170, 255, .4)) drop-shadow(0 -1px 4px rgba(100, 140, 220, .2)); }
-body.mf-night .lamp::after { background: rgba(180, 205, 255, .85); box-shadow: 0 0 8px 5px rgba(140, 180, 255, .75), 0 0 26px 14px rgba(100, 150, 230, .32); }
-body.mf-night .lamp i { background: radial-gradient(ellipse 36% 44% at 50% 0, rgba(150, 180, 255, .12), transparent 68%); }
-@keyframes mfSway { 50% { transform: rotate(1.6deg); } 0%, 100% { transform: rotate(-1.6deg); } }
-.table { position: absolute; left: 50%; top: 50%; width: min(60%, 760px); aspect-ratio: 2.05; transform: translate(-50%, -50%); border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 40%, #4a2e18, #24150a 70%); box-shadow: 0 30px 60px rgba(0, 0, 0, .7), inset 0 0 0 10px #160d06, inset 0 0 60px rgba(0, 0, 0, .7); transition: filter 1.2s; }
-.table::after { content: ''; position: absolute; inset: 18px; border-radius: 50%; border: 1px solid rgba(217, 178, 106, .18); }
-body.mf-night .table { filter: brightness(.55) saturate(.6) hue-rotate(185deg); }
-#mf3d { position: absolute; top: 0; left: 0; pointer-events: none; }
-body.mf3d-on .wall, body.mf3d-on .lamp, body.mf3d-on .table { display: none; }
-#btn-3d.on { background: rgba(217, 178, 106, .25); color: var(--gold); border-color: rgba(217, 178, 106, .5); }
 
-#center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 3; pointer-events: none; width: min(46%, 440px); }
+#center { position: relative; text-align: center; z-index: 3; pointer-events: none; width: min(100%, 640px); flex: none; }
 #center .t1 { font: 700 12px 'Courier New', monospace; letter-spacing: 5px; color: var(--muted); }
 #center .t2 { font: italic 700 27px/1.15 Georgia, serif; color: var(--ink); text-shadow: 0 2px 10px #000; margin: 3px 0 7px; }
 body.mf-night #center .t2 { color: #ff8b7a; }
@@ -66,14 +46,15 @@ body.mf-night #center .t2 { color: #ff8b7a; }
 #center .hint { margin-top: 6px; font-size: 12.5px; color: var(--muted); text-shadow: 0 1px 4px #000; }
 
 /* гравці — досьє */
-.pl { position: absolute; width: 104px; transform: translate(-50%, -50%); text-align: center; z-index: 4; user-select: none; -webkit-user-select: none; transition: filter .8s; }
+#players { position: relative; z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; column-gap: 18px; row-gap: 10px; max-width: calc(var(--cols, 6) * (var(--cw, 110px) + 40px)); }
+.pl { position: relative; width: calc(var(--cw, 110px) + 22px); padding-top: 26px; text-align: center; user-select: none; -webkit-user-select: none; transition: filter .8s; }
 .pl.can { cursor: pointer; }
-.ph-frame { position: relative; width: 82px; height: 98px; margin: 0 auto; background: #d6c7a6; padding: 5px 5px 14px; box-shadow: 0 6px 14px rgba(0, 0, 0, .6); transform: rotate(var(--r, 0deg)); transition: box-shadow .3s, transform .2s, background .8s; }
+.ph-frame { position: relative; width: var(--cw, 110px); height: calc(var(--cw, 110px) * 1.2); box-sizing: border-box; margin: 0 auto; background: #d6c7a6; padding: 5px 5px 14px; box-shadow: 0 6px 14px rgba(0, 0, 0, .6); transform: rotate(var(--r, 0deg)); transition: box-shadow .3s, transform .2s, background .8s; }
 .pl.can:hover .ph-frame { transform: rotate(var(--r, 0deg)) translateY(-3px); box-shadow: 0 0 0 2px rgba(217, 178, 106, .7), 0 10px 18px rgba(0, 0, 0, .6); }
 .ph-frame svg.sil { display: block; width: 100%; height: 100%; background: linear-gradient(#8b7a5e, #4d4030); transition: filter .8s; }
 .ph-frame .clip { position: absolute; left: 50%; top: -7px; width: 22px; height: 12px; margin-left: -11px; border-radius: 2px; background: linear-gradient(#bbb, #666); }
 .ph-frame .num { position: absolute; left: 6px; bottom: 0; font: 700 10px 'Courier New', monospace; color: #5a4a30; }
-.pl .nm { margin-top: 6px; font: 700 13px 'Courier New', monospace; letter-spacing: .5px; color: var(--ink); text-shadow: 0 1px 3px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .nm { margin-top: 6px; font: 700 clamp(11px, calc(var(--cw, 110px) * .1), 16px) 'Courier New', monospace; letter-spacing: .5px; color: var(--ink); text-shadow: 0 1px 3px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl .nm small { display: block; font: italic 11.5px Georgia, serif; color: var(--muted); letter-spacing: 0; }
 .pl .nm small.r-maf { color: #ff7a68; } .pl .nm small.r-town { color: #9fd3a8; } .pl .nm small.r-man { color: #b9c3d0; }
 .pl.self .nm { color: var(--gold); }
@@ -84,8 +65,8 @@ body.mf-night .pl.sleep .ph-frame::after { content: 'zZ'; position: absolute; ri
 .pl.ally .ph-frame { box-shadow: 0 0 0 2px #c0392b, 0 0 20px rgba(220, 40, 30, .65); }
 .pl.dead .ph-frame { filter: grayscale(1) contrast(1.1); background: #bdb3a0; }
 .pl.dead .nm { color: var(--muted); }
-.stamp { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-18deg); font: 900 11px 'Courier New', monospace; letter-spacing: 1px; color: #d23a2c; border: 2px solid #d23a2c; padding: 2px 4px; background: rgba(240, 225, 195, .55); white-space: nowrap; pointer-events: none; }
-.votes { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 3px; width: 112px; pointer-events: none; }
+.stamp { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-18deg); font: 900 clamp(9px, calc(var(--cw, 110px) * .11), 17px) 'Courier New', monospace; letter-spacing: 1px; color: #d23a2c; border: 2px solid #d23a2c; padding: 2px 4px; background: rgba(240, 225, 195, .55); white-space: nowrap; pointer-events: none; }
+.votes { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 3px; width: calc(var(--cw, 110px) + 16px); pointer-events: none; }
 .votes i { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c), inset 0 -2px 3px rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .55); }
 .votes i.new { animation: mfPop .25s ease-out; }
 .votes i.mine { outline: 2px solid #fff; outline-offset: 1px; }
@@ -177,14 +158,15 @@ body.mafia .modal { background: #17110b; border: 1px solid rgba(217, 178, 106, .
 @media (max-width: 700px) {
   body.mafia #game { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "bar" "room" "me" "side"; }
   #g-round { display: none; }
-  .table { width: 80%; aspect-ratio: .62; }
-  .pl { width: 72px; }
-  .ph-frame { width: 54px; height: 66px; padding: 3px 3px 10px; }
+  #room { gap: 8px; padding: 8px 4px; }
+  #players { column-gap: 6px; row-gap: 4px; }
+  .pl { width: calc(var(--cw, 60px) + 10px); padding-top: 18px; }
+  .ph-frame { padding: 3px 3px 10px; }
   .pl .nm { font-size: 10.5px; margin-top: 3px; }
   .pl .nm small { font-size: 10px; }
-  .votes { gap: 2px; width: 66px; bottom: calc(100% + 4px); } .votes i { width: 9px; height: 9px; }
+  .votes { gap: 2px; bottom: calc(100% + 4px); } .votes i { width: 9px; height: 9px; }
   .mark { font-size: 14px; right: -9px; }
-  #center { width: 62%; }
+  #center { width: 100%; }
   #center .t2 { font-size: 19px; }
   #center .hint { font-size: 11px; }
   #side { height: 150px; border-left: 0; border-top: 1px solid rgba(217, 178, 106, .15); }

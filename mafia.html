@@ -8,8 +8,8 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b0f17">
-<link rel="stylesheet" href="css/style.css?v=146">
-<link rel="stylesheet" href="css/mafia.css?v=146">
+<link rel="stylesheet" href="css/style.css?v=147">
+<link rel="stylesheet" href="css/mafia.css?v=147">
 </head>
 <body class="mafia">
 
@@ -73,7 +73,6 @@
     <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
     <span id="g-round" class="muted"></span>
     <span class="grow"></span>
-    <button id="btn-3d" class="btn small" title="3D режим">3D</button>
     <button id="btn-priv" class="btn small" title="Режим «Поруч»">🙈</button>
     <button id="btn-narr" class="btn small" title="Ведучий читає оголошення вголос">🎙</button>
     <button id="btn-sound" class="btn small icon" title="Звук"></button>
@@ -84,8 +83,6 @@
 
   <section id="room">
     <div class="wall"></div>
-    <div class="lamp"><i></i></div>
-    <div class="table"></div>
     <div id="center"><div class="t1" id="c1"></div><div class="t2" id="c2"></div><span class="tm hidden" id="g-timer"></span><div class="hint" id="hint"></div></div>
     <div id="players"></div>
     <div id="paper" class="hidden"></div>
@@ -135,7 +132,7 @@
   <h3>Перемога</h3>
   <ul>
     <li><b>Місто</b> — коли не лишилось ні мафії, ні маніяка.</li>
-    <li><b>Мафія</b> — коли її стільки ж, скільки решти (і маніяка нема).</li>
+    <li><b>Мафія</b> — коли проти неї лишився лише один гравець (мирний, комісар, лікар чи коханка) і маніяка нема.</li>
     <li><b>Маніяк</b> — коли лишився сам на сам з одним гравцем.</li>
   </ul>
   <h3>Кімната</h3>
@@ -146,20 +143,19 @@
   </ul>
 </template>
 
-<script src="js/account.js?v=146"></script>
-<script src="js/roomtime.js?v=146"></script>
-<script src="js/roomsync.js?v=146"></script>
-<script src="js/chat.js?v=146"></script>
+<script src="js/account.js?v=147"></script>
+<script src="js/roomtime.js?v=147"></script>
+<script src="js/roomsync.js?v=147"></script>
+<script src="js/chat.js?v=147"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>window.NET_PREFIX = 'mafia-noir-ua-';</script>
-<script src="js/mafia-engine.js?v=146"></script>
-<script src="js/mafia-bot.js?v=146"></script>
-<script src="js/mafia-ai.js?v=146"></script>
-<script src="js/mafia-cards.js?v=146"></script>
-<script src="js/turn.js?v=146"></script>
-<script src="js/net.js?v=146"></script>
-<script src="js/mirror.js?v=146"></script>
-<script src="js/mafia-app.js?v=146"></script>
-<script src="js/mafia3d.js?v=146"></script>
+<script src="js/mafia-engine.js?v=147"></script>
+<script src="js/mafia-bot.js?v=147"></script>
+<script src="js/mafia-ai.js?v=147"></script>
+<script src="js/mafia-cards.js?v=147"></script>
+<script src="js/turn.js?v=147"></script>
+<script src="js/net.js?v=147"></script>
+<script src="js/mirror.js?v=147"></script>
+<script src="js/mafia-app.js?v=147"></script>
 </body>
 </html>
